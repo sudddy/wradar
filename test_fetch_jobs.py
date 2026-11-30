@@ -173,6 +173,58 @@ class Degree(unittest.TestCase):
             self.assertIsNone(x.degree(x.split_sections(body)), body)
 
 
+POSTINGS = Path(__file__).parent / "tests" / "fixtures" / "postings"  # rich_text() of five Greenhouse postings, Nov 2026
+TITLES = {"twitch": "Data Scientist, Discovery & Recommendations", "robinhood": "Crypto Compliance Lead, DeFi",
+          "checkr": "Customer Success Implementation Manager", "zocdoc": "Principal Brand Marketing Manager, B2B",
+          "affirm": "Senior Software Engineer, Backend (Trust Infra)"}
+
+
+class Summary(unittest.TestCase):
+    def pick(self, name):
+        body = (POSTINGS / f"{name}.txt").read_text()
+        return x.summary(body, TITLES[name], x.split_sections(body))
+
+    def test_the_five_captured_postings(self):
+        self.assertEqual(self.pick("twitch"), "We're looking for a data scientist with strong statistics and modeling skills to be "
+                         "the science partner for the machine learning and recommendation systems behind Twitch's discovery products.")
+        self.assertEqual(self.pick("robinhood"), "As the Crypto Compliance Lead, Product, you will help shape how Robinhood approaches "
+                         "compliance for emerging DeFi products, including some that haven't been announced yet.")
+        self.assertEqual(self.pick("checkr"), "As a Customer Success Implementation Manager reporting to the Director of "
+                         "Implementations, you will drive successful deployments for Checkr's most important customers and partners.")
+        self.assertEqual(self.pick("zocdoc"), "Zocdoc's Principal Brand Marketing Manager for Provider is the steward of the Zocdoc "
+                         "brand for provider and business audiences.")
+        self.assertEqual(self.pick("affirm"), "The Trust Infra team elevates the security posture of our infrastructure and services "
+                         "by embedding security in everything from provisioning to deployment, improving developer experience through "
+                         "automation, and building…")
+
+    def test_fit_takes_whole_sentences_and_cuts_one_too_long_at_a_word(self):
+        self.assertEqual(x.fit("One short sentence. Another one."), "One short sentence. Another one.")
+        self.assertEqual(x.fit("A" * 50 + ". " + "B" * 200 + "."), "A" * 50 + ".")
+        long = x.fit("word " * 60)
+        self.assertTrue(long.endswith("word…") and len(long) <= 220)
+        self.assertIsNone(x.fit("  "))
+        self.assertEqual(x.cut("short", 240), "short")
+        self.assertEqual(x.cut("word " * 80, 240), ("word " * 47).rstrip() + "…")  # the last space before character 240
+
+    def test_headings_requirements_boilerplate_and_pay_are_never_picked(self):
+        body = "\n".join(["About the role", "Minimum qualifications",
+                          "You have 5+ years building data pipelines for a large consumer product and shipping them.",
+                          "Equal opportunity employer: we welcome applicants from every background and walk of life.",
+                          "The base salary range for this role is $150,000 to $200,000 per year, plus equity and benefits."])
+        self.assertIsNone(x.summary(body, "Data Engineer", x.split_sections(body)))
+
+    def test_title_words_and_role_phrasing_beat_mission_text_and_ties_go_to_the_first(self):
+        body = "\n".join(["At Acme, our mission is to make payments honest and simple for every family in America.",
+                          "The Ledger team builds the systems that move money between our partners and our customers.",
+                          "About the role",
+                          "You will design and run the services that keep balances correct across every product we offer."])
+        self.assertEqual(x.summary(body, "Senior Engineer, Ledger", x.split_sections(body)),
+                         "The Ledger team builds the systems that move money between our partners and our customers.")
+
+    def test_a_source_summary_wins(self):  # Adzuna's snippet, cut by its adapter
+        self.assertEqual(rules.evaluate(job(summary="Given."), R, CUTOFF)["summary"], "Given.")
+
+
 def row(**kw):
     base = dict(title="SWE", company="Acme", where=["US"], url="https://x.test/1", posted=NOW.isoformat(),
                 source="Greenhouse", posted_approx=False)

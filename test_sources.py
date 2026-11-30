@@ -209,6 +209,12 @@ class Adzuna(unittest.TestCase):
             self.addCleanup(patch.stop)
         return asked
 
+    def test_the_snippet_is_the_summary_cut_to_220(self):
+        snippet = "Join a busy clinic team " + "caring for patients every single day " * 8 + "…"
+        got = sources.adzuna_job(ad(1, description=snippet), "us", "USD", "contract")["summary"]
+        self.assertEqual(got, x.fit(snippet))
+        self.assertTrue(got.endswith("…") and len(got) <= 220)
+
     def test_without_both_keys_it_is_off(self):  # fetch_jobs then leaves it out: test_fetch_jobs.Main
         for gone in KEYS:
             with mock.patch.dict(os.environ, KEYS):

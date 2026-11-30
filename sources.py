@@ -13,7 +13,7 @@ from functools import cache
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from extract import pick_pay, structured_pay
+from extract import fit, pick_pay, structured_pay
 from rules import ROLE, where
 
 UA = "wradar/1.0 (+https://github.com/sudddy/wradar)"
@@ -291,7 +291,8 @@ def adzuna_job(j, country, cur, ask):
     return dict(title=j["title"], company=j["company"]["display_name"], url=j["redirect_url"],
                 posted=j.get("created"), description=j.get("description", ""), dept=(j.get("category") or {}).get("label"),
                 location=adzuna_place(j.get("location") or {}, country), type=" ".join(said.values()),
-                salary=structured_pay(pay[0], pay[-1], cur, "hour" if pay[-1] <= 400 else "year") if stated else None)
+                salary=structured_pay(pay[0], pay[-1], cur, "hour" if pay[-1] <= 400 else "year") if stated else None,
+                summary=fit(text(j.get("description", ""))))  # the snippet is all Adzuna gives, cut to a card's length
 
 
 def adzuna(pages, per_page, max_days):

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from extract import degree, rich_text, salary, split_sections, tier_skills, work_mode, years_min
+from extract import degree, rich_text, salary, split_sections, summary, tier_skills, work_mode, years_min
 from scan_state import LEGAL
 
 try:  # Python's own regex parser, to read the words a re: alias can't match without
@@ -393,4 +393,5 @@ def evaluate(job, r, cutoff):
                 applicants=job.get("applicants"),  # no public board API exposes this; dashboard shows "Not available"
                 skills=names, must=must, nice=nice, years_required=years_min(sec),
                 salary=job.get("salary") or salary(body, tags), mode=work_mode(job.get("mode"), title, location, body),
-                degree=degree(sec), posted_approx=bool(job.get("posted_approx")))
+                degree=degree(sec), posted_approx=bool(job.get("posted_approx")),
+                summary=job.get("summary") or summary(body, title, sec))  # Adzuna's adapter gives its snippet
