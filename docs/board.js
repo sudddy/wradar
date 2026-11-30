@@ -157,7 +157,6 @@ const tab = () => nav[page];
 const announce = text => { $("#live").textContent = text; };
 const postedText = j => (j.posted_approx ? "30+ days ago" : ago(j.posted));
 const rowOf = key => byKey.get(key) || (Object.hasOwn(tracker, key) ? { ...tracker[key], key, delisted: true } : null);  // a link's key may be "constructor"
-const matchNum = j => (j.score == null ? "" : `<span class="match ${tier(j.score)}">${j.score}</span>`);
 
 const rowPlace = j => j.where.filter(w => w !== j.mode).join(" / ");
 const rowWhen = j => (j.delisted ? (olderIn ? "No longer listed" : "") : isNew(j) ? "New" : postedText(j));  // it may still be in older.js

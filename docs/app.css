@@ -7,6 +7,7 @@
   --bg: #F4F4F8; --pane: #FFFFFF; --ink: #181829; --muted: #5F6278; --line: #E2E2EB; --soft: #EFEFF5;
   --accent: #4F46E5; --accent-ink: #4338CA; --accent-soft: #EEEDFD; --on-accent: #FFFFFF;
   --hot: #C2410C; --hot-bg: #FFEDE3; --warm: #8F5E00; --warm-bg: #FCF1D2; --cool: #5C6A7E; --cool-bg: #EDF0F4;
+  --have-ink: #075E40; --have-line: #BFE3D0; --miss-ink: #9A3A0B; --miss-line: #D98B5F; --fact-ink: #5F3E00; --fact-bg: #FCF1D2; --fact-line: #F0DCA0;  /* the marks */
   --have: #0B7A53; --have-bg: #E2F4EB; --miss: #B4460F; --note-bg: #FFF6DC; --note-line: #D89B00; --field: #83869A;
   --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --top-h: 68px;
@@ -57,7 +58,7 @@ h1, h2, h3, h4 { text-wrap: balance; margin: 0; }
 
 /* ---- Shared ---- */
 .wrap { flex: 1 0 auto; width: 100%; padding-block: 20px 56px; }  /* the footer stays at the bottom of a short page */
-.pane { background: var(--pane); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; min-width: 0; }
+.pane { background: var(--pane); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; min-width: 0; }
 .pane h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .pane p { margin: 6px 0 0; }
 .note { color: var(--muted); font-size: 14px; margin: 4px 0 14px; }
@@ -131,7 +132,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 
 #view-resume.has { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; align-items: start; }
 .me { display: grid; gap: 16px; min-width: 0; }
-.readok { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; justify-content: space-between; padding: 18px 22px; border-radius: 16px;
+.readok { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; justify-content: space-between; padding: 18px 22px; border-radius: 12px;
   background: var(--have-bg); }
 .readok p { margin: 0; max-width: 50ch; }
 .mepane { display: grid; gap: 18px; }
@@ -152,7 +153,6 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
   display: flex; gap: 12px; align-items: center; }
 .best li:first-child button { border-top: 0; }
 .best button:hover .jtitle { color: var(--accent-ink); }
-.best .match { width: 40px; height: 40px; font-size: 16px; }
 
 /* ---- Jobs, Older and Applications: heading, filters, then list | detail ---- */
 .boardhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 4px 0 14px; }
@@ -161,7 +161,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 .minenote { margin: 0; font-size: 13.5px; color: var(--muted); }
 #nores { margin-bottom: 12px; }
 
-.filters { position: relative; z-index: 15; display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; background: var(--pane); border: 1px solid var(--line); border-radius: 16px; }
+.filters { position: relative; z-index: 15; display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; background: var(--pane); border: 1px solid var(--line); border-radius: 12px; }
 .frow { display: flex; gap: 8px; align-items: center; }
 .fline { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; min-width: 0; }
 .seg.ages, .seg.types { flex-wrap: wrap; }
@@ -188,7 +188,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
   .btn.filtersbtn { display: inline-flex; }
   .filters:not(.open) .fmore { display: none; }  /* Filters (n) opens the sheet */
   .fmore { position: absolute; top: calc(100% - 2px); left: 0; right: 0; z-index: 20; max-height: min(70dvh, 620px); overflow: auto; padding: 18px;
-    background: var(--pane); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 44px rgb(24 24 41 / .16); }
+    background: var(--pane); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 44px rgb(24 24 41 / .16); }
 }
 .field { display: grid; gap: 4px; font-size: 13.5px; color: var(--muted); min-width: 0; }
 .field select { width: 100%; color: var(--ink); }
@@ -224,7 +224,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 .jco { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .jwhen { flex: none; margin-left: auto; font-size: 13px; color: var(--muted); }
 .fresh { color: var(--accent-ink); font-weight: 600; }
-.best .adz { margin: 0 0 10px 52px; }  /* under the job's title */
+.best .adz { margin: 0 0 10px 48px; }  /* under the job's title, past its tile */
 .pager { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 12px; }
 .pager .btn { padding: 5px 12px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .prange { margin: 0; text-align: center; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -232,7 +232,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 .pages .btn { min-width: 36px; padding-inline: 8px; }
 .pages .gap { min-width: 20px; align-self: center; text-align: center; color: var(--muted); }
 
-.card { background: var(--pane); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; min-width: 0; }
+.card { background: var(--pane); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; min-width: 0; }
 .card.empty { border-style: dashed; padding: 48px 24px; }
 .card > p { margin: 0; }
 .dnav { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -351,7 +351,7 @@ details.more summary { cursor: pointer; font-size: 14px; color: var(--muted); ma
   .st b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
   .wrap { padding-block: 12px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   .footin { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .pane { padding: 18px; border-radius: 14px; }
+  .pane { padding: 18px; }
   .boardhead h1 { font-size: 24px; }
   .filters { padding: 12px; }
   .flabel { min-width: 0; flex-basis: 100%; }

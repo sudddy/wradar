@@ -10,8 +10,8 @@
 .jtop .jco b { color: var(--ink); font-weight: 600; }
 .jtop .jwhen { margin-left: 4px; }
 .jtop .tag { margin-left: 0; }
-.jtop .match, .mrow .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
-.jtop .match b, .mrow .match b { font-size: 15px; font-weight: 700; }
+.jtop .match, .mrow .match, .best .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
+.jtop .match b, .mrow .match b, .best .match b { font-size: 15px; font-weight: 700; }
 .jsave { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .jsave:hover { background: var(--soft); color: var(--ink); }
 .jsave[aria-pressed="true"] { color: var(--accent); }
@@ -27,9 +27,9 @@
 .asks { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .asklabel { margin-right: 3px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
 .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--soft); font-size: 12.5px; font-weight: 600; }
-.chip.have { background: #E2F4EB; border-color: #BFE3D0; color: #075E40; }
-.chip.miss { background: var(--pane); border-style: dashed; border-color: #D98B5F; color: #9A3A0B; }
-.chip.fact { background: #FCF1D2; border-color: #F0DCA0; color: #5F3E00; }
+.chip.have { background: var(--have-bg); border-color: var(--have-line); color: var(--have-ink); }
+.chip.miss { background: var(--pane); border-style: dashed; border-color: var(--miss-line); color: var(--miss-ink); }
+.chip.fact { background: var(--fact-bg); border-color: var(--fact-line); color: var(--fact-ink); }
 .more { font-size: 12.5px; color: var(--muted); }
 .jfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 3px -16px 0; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--bg); border-radius: 0 0 12px 12px; }
 .jfoot:empty { display: none; }
@@ -79,11 +79,11 @@
 
 /* The three marks differ in shape and lightness, not hue alone; the words for screen readers are in the markup. */
 .k { font-weight: 700; padding: 1px 4px; border-radius: 5px; }
-.k.have { background: #E2F4EB; color: #075E40; }
-.k.miss { color: #9A3A0B; border-bottom: 2px dashed #D98B5F; border-radius: 0; padding: 0 1px; }
-.k.fact { background: #FCF1D2; color: #5F3E00; }
+.k.have { background: var(--have-bg); color: var(--have-ink); }
+.k.miss { color: var(--miss-ink); border-bottom: 2px dashed var(--miss-line); border-radius: 0; padding: 0 1px; }
+.k.fact { background: var(--fact-bg); color: var(--fact-ink); }
 .k .ck { display: inline-block; margin-left: 3px; vertical-align: -1px; }
-.reqkey .fact { padding: 0 6px; border-radius: 4px; background: #FCF1D2; color: #5F3E00; }
+.reqkey .fact { padding: 0 6px; border-radius: 4px; background: var(--fact-bg); color: var(--fact-ink); }
 
 /* Phone: one column in the page's own order, a short match under the header, the skills and the link at the end. */
 @media (max-width: 899px) {
@@ -99,3 +99,4 @@
   .dnav { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top, 0px)); z-index: 2; margin: -12px -16px 12px;
     padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); background: var(--pane); border-bottom: 1px solid var(--line); }
 }
+.best .match { margin-left: auto; }

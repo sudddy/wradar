@@ -152,3 +152,19 @@ test("an Applications row has no Change button, and a delisted job shows its sna
   assert.match(html, /<a class="jlink" href="#mine\/goneco%7Cgone%20job"[^>]*>Gone Job<\/a><p>GoneCo, Canada, No longer listed<\/p>/);
   assert.doesNotMatch(html, /Change/);
 });
+
+// ---- The look ----
+test("the mark colors keep text at 4.5:1 or better", () => {
+  const css = read("docs/app.css"), token = name => css.match(new RegExp(`--${name}: (#[0-9A-Fa-f]{6})`))[1];
+  const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  for (const [ink, bg] of [["have-ink", "have-bg"], ["miss-ink", "pane"], ["fact-ink", "fact-bg"]])
+    assert.ok(ratio(token(ink), token(bg)) >= 4.5, `${ink} on ${bg}: ${ratio(token(ink), token(bg)).toFixed(2)}`);
+  assert.doesNotMatch(read("docs/cards.css"), /#075E40|#9A3A0B|#5F3E00/i);  // the marks read the tokens
+});
+
+test("Your best matches shows a tile and the match with its tier", () => {
+  const page = withResume(openPage({ data: pageData() }));
+  page.go("#resume");
+  assert.match(page.$("#mybest").innerHTML, /<button type="button" data-i="\d+"><span class="tile" aria-hidden="true">C<\/span><span class="jtext">[^]*<\/span><span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span><\/button>/);
+});
