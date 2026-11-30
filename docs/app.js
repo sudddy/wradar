@@ -30,10 +30,7 @@ let me = null;  // wresume.STORED_KEYS only: derived facts, never the resume tex
 let stats = null, pasting = false, status = "", reads = 0, justRead = false;  // justRead: Your resume then points on to the matches
 
 // ---- Resume reading and matching ----
-const rxEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const SKILLS = Object.entries(D?.keywords || {}).map(([name, aliases]) => [name, aliases.map(a => a.startsWith("re:")
-  ? new RegExp(a.slice(3))
-  : new RegExp("(?<![A-Za-z0-9])" + rxEscape(a.replace(/^=/, "")) + "(?![A-Za-z0-9+#])", a.startsWith("=") ? "" : "i"))]);
+const SKILLS = compileSkills(D?.keywords || {});  // lines.js
 const ALL_SKILLS = SKILLS.map(([n]) => n);
 const findSkill = v => ALL_SKILLS.find(x => x.toLowerCase() === v.trim().toLowerCase());
 const CDN = "https://cdnjs.cloudflare.com/ajax/libs/";

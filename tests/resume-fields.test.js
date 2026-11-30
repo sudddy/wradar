@@ -13,11 +13,8 @@ const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../docs/jobs.js"), "utf8"), sandbox);
 const { rules } = sandbox.window.JOB_DATA;
 const keywords = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, "../keywords.json"), "utf8"))).filter(([k]) => !k.startsWith("_")));
-// Same compile as SKILLS in docs/app.js.
-const rxEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const SKILLS = Object.entries(keywords).map(([name, aliases]) => [name, aliases.map(a => a.startsWith("re:")
-  ? new RegExp(a.slice(3))
-  : new RegExp("(?<![A-Za-z0-9])" + rxEscape(a.replace(/^=/, "")) + "(?![A-Za-z0-9+#])", a.startsWith("=") ? "" : "i"))]);
+// The page's own compile (docs/lines.js).
+const SKILLS = require("../docs/lines.js").compileSkills(keywords);
 const read = text => parseResume(text, SKILLS, rules, new Date(2026, 10, 2));
 
 const job = (title, dates, ...work) => [title + "    " + dates, ...work.map(w => `- ${w}`)];

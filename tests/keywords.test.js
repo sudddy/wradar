@@ -11,11 +11,9 @@ const sandbox = { window: {} };
 vm.runInNewContext(read("docs/jobs.js"), sandbox);
 const D = sandbox.window.JOB_DATA;
 
-// The same construction as SKILLS in docs/app.js.
-const rxEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const compile = a => (a.startsWith("re:")
-  ? new RegExp(a.slice(3))
-  : new RegExp("(?<![A-Za-z0-9])" + rxEscape(a.replace(/^=/, "")) + "(?![A-Za-z0-9+#])", a.startsWith("=") ? "" : "i"));
+// The page's own compile (docs/lines.js), one alias at a time.
+const { compileSkills } = require("../docs/lines.js");
+const compile = a => compileSkills({ x: [a] })[0][1][0];
 const aliases = kw => Object.entries(kw).filter(([k]) => !k.startsWith("_")).flatMap(([, a]) => a);
 const kw = JSON.parse(read("keywords.json"));
 const found = s => Object.entries(kw).filter(([k, a]) => !k.startsWith("_") && a.some(x => compile(x).test(s))).map(([k]) => k).sort();

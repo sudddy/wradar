@@ -13,7 +13,7 @@ const job = (over = {}) => ({ title: "Software Engineer", company: "Acme", where
 // Each selector is one stub element,
 // so a test reads what a render wrote (textContent, innerHTML) and calls the handlers the page set.
 const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
-const SCRIPTS = ["match.js", "resume.js", "board.js", "tracker.js", "scan.js", "app.js"].map(f => [f, read("docs/" + f)]);
+const SCRIPTS = ["match.js", "resume.js", "board.js", "lines.js", "tracker.js", "scan.js", "app.js"].map(f => [f, read("docs/" + f)]);
 const REAL = (() => { const sandbox = { window: {} }; vm.runInNewContext(read("docs/jobs.js"), sandbox); return sandbox.window.JOB_DATA; })();
 const RESUME = read("tests/fixtures/priya-raman.txt");
 const row = (n, over) => job({ title: `Backend Engineer ${n}`, company: `Co${n}`, posted: daysAgo(1 + n), first_seen: daysAgo(1 + n),
