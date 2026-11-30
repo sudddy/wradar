@@ -13,7 +13,6 @@ const store = {  // per-browser memory; the app works the same without it
   get: k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const roomy = () => matchMedia("(min-width: 1024px)").matches;  // every quick filter fits on one line
 const LADDER = D?.rules?.ladder || ["Junior", "Mid", "Senior", "Staff+"];  // data from before the ladder has these four
 const DAYS = [2, 3, 7, FRESH_DAYS];  // the Posted choices; Over 30 days ago is #older
 const TYPES = ["Full-time", "Contract", "Part-time", "Internship"];  // the Job type chips after Any, which also holds Not specified
@@ -160,8 +159,8 @@ function renderSteps() {
 const press = (group, v) => $(group).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
 
 function activeFilters() {
-  const more = ["src", "pay"].filter(k => state[k]).length + (state.min && me ? 1 : 0) + (state.techs.length ? 1 : 0);
-  return more + (roomy() ? 0 : ["where", "role", "level", "work"].filter(k => state[k]).length);
+  return ["type", "where", "role", "level", "work", "pay", "src"].filter(k => state[k]).length + (state.days < FRESH_DAYS ? 1 : 0)
+    + (state.min && me ? 1 : 0) + (state.techs.length ? 1 : 0);  // all of them sit behind Filters below 1000 px
 }
 
 function renderTechs(loose) {
@@ -193,7 +192,6 @@ function renderFilters({ loose, typed }) {
 }
 
 function showMore(on) {
-  $("#fmore").hidden = !on;
   $("#filters").classList.toggle("open", on);
   $("#filtersbtn").setAttribute("aria-expanded", on);
 }
@@ -351,7 +349,7 @@ function route() {
   else if (closing) window.scrollTo(0, nav[view].ly || 0);
   else if (moved) window.scrollTo(0, nav[view]?.y || 0);
   if (opening) $("#dtitle")?.focus({ preventScroll: true });
-  if (closing) { $("#list .jitem[aria-current=true]")?.scrollIntoView({ block: "nearest" }); focusBoard(); }
+  if (closing) { $("#list .jlink[aria-current=true]")?.scrollIntoView({ block: "nearest" }); focusBoard(); }
 }
 function refresh() { scoreJobs(); route(); }
 
@@ -417,18 +415,22 @@ function init() {
   $("#techq").addEventListener("change", addTech);
   $("#techq").addEventListener("keydown", e => { if (e.key === "Enter") addTech(); });
   $("#reset").addEventListener("click", () => { Object.assign(state, DEFAULTS, { techs: [], sort: state.sort, hideApplied: state.hideApplied, autoRole: state.autoRole }); sync(); changed(); });
-  $("#filtersbtn").addEventListener("click", () => showMore($("#fmore").hidden));
-  document.addEventListener("click", e => { if (!$("#fmore").hidden && !e.composedPath().includes($("#filters"))) showMore(false); });
+  const sheetOpen = () => $("#filters").classList.contains("open");  // the sheet below 1000 px; a column, always shown, above
+  $("#filtersbtn").addEventListener("click", () => showMore(!sheetOpen()));
+  document.addEventListener("click", e => { if (sheetOpen() && !e.composedPath().includes($("#filters"))) showMore(false); });
   $("#pager").addEventListener("click", e => { const b = e.target.closest("button[data-pg]"); if (b && +b.dataset.pg !== tab().pg) turnPage(+b.dataset.pg); });
-  $("#list").addEventListener("click", e => { const b = e.target.closest(".jitem"); if (b) clickRow(rows[+b.dataset.n]); });  // Enter on a row is a click too
+  $("#list").addEventListener("click", e => {  // Enter on a title is a click too
+    const link = e.target.closest(".jlink"), save = !link && e.target.closest(".jsave");
+    if (link) { e.preventDefault(); clickRow(rows[+link.dataset.n]); } else if (save) setMark(rows[+save.dataset.n], "saved");
+  });
   $("#list").addEventListener("keydown", e => {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (d && e.target.closest(".jitem")) { e.preventDefault(); step(d); }
+    if (d && e.target.closest(".jlink")) { e.preventDefault(); step(d); }
   });
   $("#detail").addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) act(b.dataset.do); });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    if (!$("#fmore").hidden) { showMore(false); $("#filtersbtn").focus(); }
+    if (sheetOpen()) { showMore(false); $("#filtersbtn").focus(); }
     else if (!closeToast() && parseHash(location.hash).key) closeDetail();
   });
 

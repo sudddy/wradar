@@ -112,7 +112,7 @@ test("the Hide toast closes 8 seconds after a mouse or touch Hide, and focus ret
   assert.equal(page.$("#toast").hidden, false);
   t.mock.timers.tick(1);
   assert.equal(page.$("#toast").hidden, true);
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
 });
 
 test("a pointer on the toast holds it, and leaving starts the 8 seconds again", t => {
@@ -179,7 +179,7 @@ test("Undo on the same page selects the job again: its page if it was open, else
   undoButton(page).onclick();
   assert.equal(page.run("nav.jobs.sel"), key);
   assert.equal(page.hash(), "#jobs");
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
   page.go(board.hashFor("jobs", key));
   page.run("hideJob(rows[0])");  // Hide on its page shows the next job's page
   assert.equal(page.hash(), board.hashFor("jobs", page.run("rows[0].key")));
@@ -257,7 +257,7 @@ test("on a phone arrow keys move focus with the highlight, and Next in the detai
   const page = openPage({ wide: false });
   for (let n = 0; n < 2; n++) page.$("#list").fire("keydown", { key: "ArrowDown", target: { closest: () => true } });
   assert.equal(page.run("nav.jobs.sel"), page.run("rows[1].key"));
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
   page.run("openRow(rows[1])");
   page.run("act('next')");
   assert.equal(page.run("nav.jobs.sel"), page.run("rows[2].key"));
@@ -415,9 +415,9 @@ test("focus in the detail or the list stays there when older.js redraws the boar
   inDetail.older(older(row(50)));
   assert.equal(inDetail.doc.activeElement, inDetail.$("#dtitle"));
   const inList = openPage({ older: "wait" });
-  inList.doc.activeElement = inList.$("#list").querySelector(".jitem");
+  inList.doc.activeElement = inList.$("#list").querySelector(".jlink");
   inList.older(older(row(50)));
-  assert.equal(inList.doc.activeElement, inList.$("#list .jitem[aria-current=true]"));
+  assert.equal(inList.doc.activeElement, inList.$("#list .jlink[aria-current=true]"));
 });
 
 test("an Applications row waits for older.js before it says No longer listed", () => {

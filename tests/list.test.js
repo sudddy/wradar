@@ -50,7 +50,7 @@ test("a saved job type keeps working, a saved Not specified reads as Any, and Cl
   assert.equal(old.run("state.type"), "");
   assert.equal(old.$("#count").textContent, "7 jobs");
   const page = saved("Internship");
-  assert.equal(page.$("#nfilters").textContent, "");  // the chips are always in view, so More filters doesn't count them
+  assert.equal(page.$("#nfilters").textContent, "(1)");  // below 1000 px the chips sit behind Filters too, so they count
   page.$("#reset").fire("click");
   assert.equal(page.run("state.type"), "");
   assert.equal(page.$("#count").textContent, "7 jobs");
@@ -59,7 +59,7 @@ test("a saved job type keeps working, a saved Not specified reads as Any, and Cl
 test("the list shows 25 rows a page, with Previous, the page numbers and Next under it", () => {
   const page = openPage({ data: pageData({ jobs: many(60) }) }), pager = page.$("#pager").innerHTML;
   assert.equal(page.$("#pager").hidden, false);
-  assert.equal(page.$("#list").innerHTML.match(/class="jitem/g).length, 25);
+  assert.equal(page.$("#list").innerHTML.match(/class="jlink/g).length, 25);
   assert.ok(shows(page, 24) && !shows(page, 25));
   assert.match(pager, /<p class="prange">Showing 1–25 of 60<\/p>/);
   assert.doesNotMatch(read("docs/app.css"), /(^|[\s,}])\.showing\s*[{,]/);  // "showing" is the board's open-detail state, so no rule may style it alone
@@ -85,7 +85,7 @@ test("a page change shows its rows and selects nothing at any width; focus goes 
     assert.match(page.$("#pager").innerHTML, /Showing 51–60 of 60.*data-pg="3" aria-label="Next page" disabled/s);
     assert.equal(page.run("nav.jobs.sel"), null);
     assert.equal(page.$("#detail").innerHTML, "");
-    assert.equal(page.doc.activeElement, page.$("#list .jitem"));
+    assert.equal(page.doc.activeElement, page.$("#list .jlink"));
     assert.equal(page.$("#live").textContent, "Showing 51–60 of 60");
     assert.equal(page.hash(), "#jobs");
     arrow(page, "ArrowDown");
@@ -137,7 +137,7 @@ test("arrow keys on the list and Previous and Next on the job page step through 
   assert.equal(page.run("nav.jobs.sel"), keyOf(25));
   assert.ok(shows(page, 25) && !shows(page, 24));
   assert.match(page.$("#pager").innerHTML, /Showing 26–50 of 60/);
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
   assert.equal(page.hash(), "#jobs");  // arrows move the list's focus; nothing opens
   arrow(page, "ArrowUp");
   assert.equal(page.run("nav.jobs.pg"), 0);
@@ -210,7 +210,7 @@ test("opening a row marks it Clicked: a tag in the row, and the date at the top 
     const stored = clicks(page), day = page.run("shortDate(new Date().toISOString())");
     assert.deepEqual(Object.keys(stored), [keyOf(3)]);
     assert.ok(Date.now() - Date.parse(stored[keyOf(3)]) < 6e4);
-    assert.match(rowHtml(page, 3), /Backend Engineer 3<\/span><span class="tag clicked">Clicked<\/span>/);
+    assert.match(rowHtml(page, 3), /<\/span><\/span><span class="tag clicked">Clicked<\/span>/);  // after the company and age
     assert.match(rowHtml(page, 3), /aria-label="[^"]*, Clicked"/);
     assert.doesNotMatch(rowHtml(page, 4), /Clicked/);
     assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co3</b> [^<]*</span><span class="tag clicked">Clicked ${day}</span></p>`));
@@ -286,7 +286,7 @@ const ad = (site, n) => `https://www.adzuna.${site}/land/ad/${n}?se=x&utm_medium
 test("a saved Adzuna job that left the feed keeps its badge and Apply on Adzuna, though its snapshot has no source", () => {
   const gone = row(7, { url: ad("ca", 7), where: ["Canada"] }), snap = { s: "saved", at: daysAgo(0), title: gone.title, company: gone.company, url: gone.url, where: gone.where };
   const page = openPage({ data: pageData({ jobs: many(3) }), storage: new Map([["wradar-tracker", JSON.stringify({ [keyOf(7)]: snap })]]), at: "#mine" });
-  assert.ok(rowHtml(page, 7).startsWith(' class="adzrow">'));
+  assert.ok(rowHtml(page, 7).startsWith(' class="jcard adzrow">'));
   assert.match(rowHtml(page, 7), /<a class="adz" href="https:\/\/www\.adzuna\.ca"/);
   page.go(board.hashFor("mine", keyOf(7)));
   assert.match(page.$("#detail").innerHTML, /<a class="adz" href="https:\/\/www\.adzuna\.ca"/);
@@ -300,9 +300,9 @@ test("an Adzuna job carries the word Adzuna, linked to its site for the job's co
   page.run("state.sort = 'new'; renderBoard()");
   const badge = site => `<a class="adz" href="https://www.adzuna.${site}" target="_blank" rel="noopener"`;
   const label = '>Jobs by Adzuna<span class="sr"> (opens in a new tab)</span></a>';
-  assert.ok(rowHtml(page, 0).startsWith(' class="adzrow">'));
-  assert.ok(rowHtml(page, 0).endsWith(`</button>${badge("com")} tabindex="-1"${label}</li>`));  // a link of its own, out of the list's one Tab stop
-  assert.ok(rowHtml(page, 1).includes(`</button>${badge("ca")} tabindex="-1"${label}`));
+  assert.ok(rowHtml(page, 0).startsWith(' class="jcard adzrow">'));
+  assert.ok(rowHtml(page, 0).endsWith(`${badge("com")} tabindex="-1"${label}</div></li>`));  // a link of its own in the card's foot, out of the list's one Tab stop
+  assert.ok(rowHtml(page, 1).includes(`${badge("ca")} tabindex="-1"${label}`));
   assert.ok(rowHtml(page, 2).includes(badge("com")));
   assert.doesNotMatch(rowHtml(page, 3), /adz/i);
   page.go(board.hashFor("jobs", page.run("rows[1].key")));

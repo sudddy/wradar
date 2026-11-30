@@ -146,7 +146,7 @@ function redrawBoard(sel, waited) {
   if (inDetail || lost) $("#dtitle")?.focus({ preventScroll: true });
   else if (inList) focusBoard();
   if (!waited) return;
-  $("#list .jitem[aria-current=true]")?.scrollIntoView({ block: "nearest" });
+  $("#list .jlink[aria-current=true]")?.scrollIntoView({ block: "nearest" });
   announce(byKey.has(sel) ? `${byKey.get(sel).title} at ${byKey.get(sel).company}` : "This job is no longer listed.");
 }
 
@@ -165,17 +165,32 @@ const rowWhen = j => (j.delisted ? (olderIn ? "No longer listed" : "") : isNew(j
 const adzuna = (j, attrs = "") => (!fromAdzuna(j) ? "" : `<a class="adz" href="https://www.adzuna.${j.where.includes("Canada") && !j.where.includes("US") ? "ca" : "com"}" target="_blank" rel="noopener"${attrs}>Jobs by Adzuna<span class="sr"> (opens in a new tab)</span></a>`);
 const rowLabel = j => [`${j.title} at ${j.company}`, j.score != null && `match ${j.score}, ${tier(j.score)}`, payLabel(j.salary), j.mode, rowPlace(j), rowWhen(j), markText(j)].filter(Boolean).join(", ");
 
-function item(j, n, stop) {
-  const s = statusOf(j), on = j.key === tab().sel, pay = payLabel(j.salary);
-  const facts = [j.mode, rowPlace(j)].filter(Boolean).map(x => `<span class="jfact">${esc(x)}</span>`).join("");
-  return `<li${fromAdzuna(j) ? ' class="adzrow"' : ""}><button type="button" class="jitem${s === "applied" ? " applied" : ""}" data-n="${n}" aria-current="${on}" tabindex="${j.key === stop ? 0 : -1}" aria-label="${esc(rowLabel(j))}">
-    ${matchNum(j)}
-    <span class="jtext">
-      <span class="jline"><span class="jtitle">${esc(j.title)}</span>${markTag(j)}</span>
-      <span class="jline"><span class="jco">${esc(j.company)}</span><span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>
-      <span class="jline jfacts">${pay ? `<span class="jpay">${esc(pay)}</span>` : ""}${facts}</span>
-    </span>
-  </button>${adzuna(j, ' tabindex="-1"')}</li>`;  // beside the button, not in it; the list keeps one Tab stop, and the detail's badge takes Tab
+const SAVE_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+// A skill chip, marked against the resume when there is one: a check and words, not color alone.
+function chip(j, k) {
+  if (!j.fit) return `<span class="chip">${esc(k)}</span>`;
+  return me.skills.includes(k) ? `<span class="chip have">${esc(k)}${CHECK_ICON}<span class="sr">, on your resume</span></span>`
+    : `<span class="chip miss">${esc(k)}<span class="sr">, not on your resume</span></span>`;
+}
+
+// They ask for: the years, then up to 6 must-haves. A posting with none names Skills mentioned instead.
+function asks(j) {
+  const must = j.must || [], list = must.length ? must : j.skills || [], years = j.years_required ? `<span class="chip fact">${j.years_required}+ years</span>` : "";
+  if (!list.length && !years) return "";
+  return `<div class="asks"><span class="asklabel">${must.length ? "They ask for" : "Skills mentioned"}</span>${years}${list.slice(0, 6).map(k => chip(j, k)).join("")}${list.length > 6 ? `<span class="more">+${list.length - 6} more</span>` : ""}</div>`;
+}
+
+// The title is the card's one Tab stop; the Save icon and the Adzuna badge are for pointer and touch, beside it.
+function card(j, n, stop) {
+  const s = statusOf(j), pay = payLabel(j.salary);
+  const facts = [j.mode, rowPlace(j), j.level].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
+  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> <span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>${markTag(j)}${j.score == null ? "" : `<span class="match ${tier(j.score)}"><b>${j.score}</b> ${TIER[tier(j.score)].split(" ")[0]}</span>`}<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button></div>
+    <h3 class="jt"><a class="jlink" href="${esc(hashFor(page, j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}" aria-label="${esc(rowLabel(j))}">${esc(j.title)}</a></h3>
+    <p class="jfacts">${pay ? `<b>${esc(pay)}</b>` : ""}${facts}</p>
+    ${j.summary ? `<p class="jsum">${esc(j.summary)}</p>` : '<p class="jsum none">This listing has no summary. Open the posting to read it.</p>'}
+    ${asks(j)}
+    <div class="jfoot">${sourceBadge(j)}${adzuna(j, ' tabindex="-1"')}</div></li>`;
 }
 
 function emptyText() {
@@ -189,7 +204,7 @@ function emptyText() {
 function renderList() {
   const t = tab(), first = t.pg * PER_PAGE, shown = rows.slice(first, first + PER_PAGE);
   const stop = shown.some(j => j.key === t.sel) ? t.sel : shown[0]?.key;  // the one row Tab lands on; arrows do the rest
-  $("#list").innerHTML = shown.map((j, n) => item(j, first + n, stop)).join("") || `<li class="empty">${emptyText()}</li>`;
+  $("#list").innerHTML = shown.map((j, n) => card(j, first + n, stop)).join("") || `<li class="empty">${emptyText()}</li>`;
   renderPager();
 }
 
@@ -211,7 +226,7 @@ function turnPage(pg) {
   tab().pg = pg;
   history.replaceState(null, "", "#" + page);  // a key in the hash would turn the page back to that job
   renderBoard();
-  const first = $("#list .jitem");
+  const first = $("#list .jlink");
   first?.scrollIntoView({ block: "nearest" });
   first?.focus({ preventScroll: true });
   announce(showingText());
@@ -234,6 +249,8 @@ function renderBoard(follow = false) {
     ? "<b>Add your resume again for better scores.</b> It was saved before wradar read jobs and projects apart, so matches use less of it."
     : "<b>Add your resume to rank these jobs by fit.</b> Each job then shows why you fit, what's missing from your resume, and what to do before you apply.";
   $("#olderwarn").hidden = page !== "older";
+  $("#ranked").hidden = !me || mine;
+  if (me) $("#ranked").innerHTML = `Ranked for your <b>${esc(me.name.replace(/^(Text|Pasted) /, w => w.toLowerCase()))}</b>. <a href="#resume">Change</a>`;
   $("#sortwrap").hidden = $("#hideappliedwrap").hidden = mine;
   renderCounts();
   const got = mine ? { kept: mineRows(tracker, mineSeg, byKey), noPay: 0, noMode: 0 } : listed();
@@ -254,7 +271,7 @@ function select(key) {
   const t = tab(), at = rows.findIndex(j => j.key === key), open = $("#board").classList.contains("showing");
   t.sel = key;
   if (at >= 0 && pageOf(at) !== t.pg) { t.pg = pageOf(at); renderList(); }  // stepping past either end of a page turns it
-  document.querySelectorAll("#list .jitem").forEach(b => {
+  document.querySelectorAll("#list .jlink").forEach(b => {
     const on = +b.dataset.n === at;
     b.setAttribute("aria-current", on);
     b.tabIndex = on ? 0 : -1;
@@ -265,7 +282,7 @@ function select(key) {
     scrollTo(0, 0);
     $("#dtitle")?.focus({ preventScroll: true });
   } else {
-    const row = $("#list .jitem[aria-current=true]");
+    const row = $("#list .jlink[aria-current=true]");
     row?.scrollIntoView({ block: "nearest" });
     row?.focus({ preventScroll: true });
   }
@@ -305,7 +322,7 @@ function moveTo(key) {
 }
 
 function focusBoard() {
-  ($("#board").classList.contains("showing") ? $("#dtitle") : $("#list .jitem[aria-current=true]"))?.focus({ preventScroll: true });
+  ($("#board").classList.contains("showing") ? $("#dtitle") : $("#list .jlink[aria-current=true]"))?.focus({ preventScroll: true });
 }
 
 function act(name) {

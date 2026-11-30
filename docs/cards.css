@@ -1,7 +1,43 @@
-/* wradar cards: the job page (jobpage.js) and its marked requirement lines. Loaded after app.css, which holds the tokens. */
+/* wradar cards: the list's cards, the job page (jobpage.js) and its marked requirement lines. Loaded after app.css, which holds the tokens. */
+
+/* A card per job: who and when, the title, the facts, a 2-line summary, what they ask for, where it came from. */
+.jlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.jcard { background: var(--pane); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 0; display: grid; gap: 7px; min-width: 0;
+  scroll-margin-top: calc(var(--top-h) + 8px); scroll-margin-bottom: 12px; }
+.jcard:has(.jlink[aria-current="true"]) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.jtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.jtop .jco { flex: 1 1 auto; color: var(--muted); }
+.jtop .jco b { color: var(--ink); font-weight: 600; }
+.jtop .jwhen { margin-left: 4px; }
+.jtop .tag { margin-left: 0; }
+.jtop .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
+.jtop .match b { font-size: 15px; font-weight: 700; }
+.jsave { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.jsave:hover { background: var(--soft); color: var(--ink); }
+.jsave[aria-pressed="true"] { color: var(--accent); }
+.jsave[aria-pressed="true"] path { fill: currentColor; }
+.jt { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
+.jlink { color: var(--ink); text-decoration: none; }
+.jlink:hover { color: var(--accent-ink); text-decoration: underline; }
+.jcard.applied .jlink { color: var(--muted); }
+.jfacts { margin: 0; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13.5px; color: var(--muted); }
+.jfacts b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.jsum { margin: 0; font-size: 14px; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jsum.none { color: var(--muted); font-style: italic; }
+.asks { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.asklabel { margin-right: 3px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--soft); font-size: 12.5px; font-weight: 600; }
+.chip.have { background: #E2F4EB; border-color: #BFE3D0; color: #075E40; }
+.chip.miss { background: var(--pane); border-style: dashed; border-color: #D98B5F; color: #9A3A0B; }
+.chip.fact { background: #FCF1D2; border-color: #F0DCA0; color: #5F3E00; }
+.more { font-size: 12.5px; color: var(--muted); }
+.jfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 3px -16px 0; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--bg); border-radius: 0 0 12px 12px; }
+.jfoot:empty { display: none; }
+.jfoot .adz { margin-left: auto; }
+.jlist .empty { grid-column: 1 / -1; }
 
 /* A job opens on a page of its own at every width: the list page around it steps aside. */
-.board.showing .results, .jobopen .boardhead, .jobopen #nores, .jobopen #filters, .jobopen #olderwarn { display: none; }
+.board.showing .results, .jobopen .boardhead, .jobopen #ranked, .jobopen #nores, .jobopen #filters, .jobopen #olderwarn { display: none; }
 .detail { display: none; }
 .board.showing .detail { display: block; }
 .detail:focus, #dtitle:focus { outline: none; }

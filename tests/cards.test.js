@@ -1,0 +1,125 @@
+"use strict";
+// The list as cards on the stub DOM (tests/page-stub.js): what a card shows, its keyboard model, the filters column.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { read, row, pageData, openPage, withResume } = require("./page-stub.js");
+
+const cardOf = (page, i) => page.$("#list").innerHTML.split("<li").find(li => li.includes(`>Backend Engineer ${i}<`));
+const keyOf = i => `co${i}|backend engineer ${i}`;
+const fire = (page, sel, n) => page.$("#list").fire("click", { target: { closest: s => (s === sel ? { dataset: { n: String(n) } } : null) } });
+const arrow = (page, key) => page.$("#list").fire("keydown", { key, target: { closest: () => true } });
+const src = (name, kind) => ({ name, kind, url: name, ok: true, seen: 1, kept: 1 });
+
+test("a card shows the tile, company, age, match and tier, linked title, facts, summary and source badge", () => {
+  const page = withResume(openPage({ data: pageData({ jobs: [row(0, { summary: "Builds the payments ledger." })] }) }));
+  const html = cardOf(page, 0);
+  assert.match(html, /^ class="jcard"><div class="jtop"><span class="tile" aria-hidden="true">C<\/span><span class="jco"><b>Co0<\/b> <span class="jwhen fresh">New<\/span><\/span>/);
+  assert.match(html, /<span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span>/);
+  assert.match(html, /<h3 class="jt"><a class="jlink" href="#jobs\/co0%7Cbackend%20engineer%200" data-n="0" aria-current="false" tabindex="0" aria-label="Backend Engineer 0 at Co0, match \d+[^"]*">Backend Engineer 0<\/a><\/h3>/);
+  assert.match(html, /<p class="jfacts"><b>\$100k–150k<\/b><span>Remote<\/span><span>US<\/span><span>Mid<\/span><\/p>/);
+  assert.match(html, /<p class="jsum">Builds the payments ledger\.<\/p>/);
+  assert.match(html, /<div class="jfoot"><span class="badge"><b>Greenhouse<\/b><span>Company's own board<\/span><\/span><\/div>/);
+});
+
+test("a card with no summary says so", () => {
+  const page = openPage({ data: pageData() });
+  assert.match(cardOf(page, 0), /<p class="jsum none">This listing has no summary\. Open the posting to read it\.<\/p>/);
+});
+
+test("They ask for shows the years, then at most 6 must-haves and +N more; with no must-haves it reads Skills mentioned", () => {
+  const eight = ["Go", "SQL", "AWS", "Kafka", "Docker", "Kubernetes", "Terraform", "Python"];
+  const page = openPage({ data: pageData({ jobs: [row(0, { must: eight, skills: eight, years_required: 5 }), row(1, { must: [], skills: ["Go", "SQL"], years_required: null })] }) });
+  const first = cardOf(page, 0), second = cardOf(page, 1);
+  assert.match(first, /<div class="asks"><span class="asklabel">They ask for<\/span><span class="chip fact">5\+ years<\/span><span class="chip">Go<\/span>/);
+  assert.equal(first.match(/<span class="chip">/g).length, 6);
+  assert.match(first, /<span class="chip">Kubernetes<\/span><span class="more">\+2 more<\/span><\/div>/);
+  assert.match(second, /<div class="asks"><span class="asklabel">Skills mentioned<\/span><span class="chip">Go<\/span><span class="chip">SQL<\/span><\/div>/);
+});
+
+test("with a resume chips say on or not on it, in words too; without one they're plain", () => {
+  const page = withResume(openPage({ data: pageData({ jobs: [row(0)] }) }));
+  const on = page.run("me.skills[0]"), off = page.run("ALL_SKILLS.find(k => !me.skills.includes(k))");
+  page.run(`D.all[0].must = D.all[0].skills = ${JSON.stringify([on, off])}; refresh()`);
+  const html = cardOf(page, 0);
+  assert.ok(html.includes(`<span class="chip have">${on}<svg class="ck"`), html);
+  assert.ok(html.includes(`<span class="sr">, on your resume</span></span><span class="chip miss">${off}<span class="sr">, not on your resume</span></span>`), html);
+  page.run("me = null; refresh()");
+  assert.ok(cardOf(page, 0).includes(`<span class="chip">${on}</span><span class="chip">${off}</span>`));
+});
+
+test("the title link is the card's one Tab stop, the Save icon stays out of the Tab order, and arrow keys move focus without opening", () => {
+  const page = openPage({ data: pageData() });
+  const html = page.$("#list").innerHTML;
+  assert.equal(html.match(/class="jlink"[^>]*tabindex="0"/g).length, 1);
+  assert.doesNotMatch(html, /class="jsave"[^>]*tabindex="0"/);
+  assert.match(html, /<button type="button" class="jsave" data-n="0" tabindex="-1" aria-pressed="false" aria-label="Save Backend Engineer 0 at Co0">/);
+  arrow(page, "ArrowDown");
+  arrow(page, "ArrowDown");
+  assert.equal(page.hash(), "#jobs");
+  assert.ok(!page.$("#board").classList.contains("showing"));
+  assert.equal(page.run("nav.jobs.sel"), page.run("rows[1].key"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
+});
+
+test("a click or Enter on a title marks the job Clicked and opens its page", () => {
+  const page = openPage({ data: pageData() });
+  fire(page, ".jlink", 2);
+  const key = page.run("rows[2].key");
+  assert.equal(page.hash(), `#jobs/${encodeURIComponent(key)}`);
+  assert.ok(page.$("#board").classList.contains("showing"));
+  assert.deepEqual(Object.keys(JSON.parse(page.storage.get("wradar-clicked"))), [key]);
+});
+
+test("the Save icon saves the job and the card shows Saved", () => {
+  const page = openPage({ data: pageData() });
+  fire(page, ".jsave", 0);
+  const key = page.run("rows[0].key");
+  assert.equal(JSON.parse(page.storage.get("wradar-tracker"))[key].s, "saved");
+  assert.match(cardOf(page, 0), /<span class="tag saved">Saved<\/span>/);
+  assert.match(cardOf(page, 0), /class="jsave" data-n="0" tabindex="-1" aria-pressed="true"/);
+  assert.equal(page.hash(), "#jobs");  // saving doesn't open the job
+});
+
+test("the source badge reads Company's own board, Company's own site for Amazon Jobs, or Job board", () => {
+  const page = openPage({ data: pageData({ sources: [src("Co", "Greenhouse"), src("Himalayas", "Job boards"), src("Amazon Jobs", "Job boards")],
+    jobs: [row(0), row(1, { source: "Himalayas" }), row(2, { source: "Amazon Jobs" })] }) });
+  assert.match(cardOf(page, 0), /<span class="badge"><b>Greenhouse<\/b><span>Company's own board<\/span><\/span>/);
+  assert.match(cardOf(page, 1), /<span class="badge"><b>Himalayas<\/b><span>Job board<\/span><\/span>/);
+  assert.match(cardOf(page, 2), /<span class="badge"><b>Amazon Jobs<\/b><span>Company's own site<\/span><\/span>/);
+});
+
+test("the filters sit in one column in the spec's order, and every control keeps its id", () => {
+  const html = read("docs/index.html"), at = id => html.indexOf(`id="${id}"`);
+  const order = ["q", "ages", "types", "where", "role", "level", "work", "pay", "src", "mode", "techq", "min", "reset"];
+  order.slice(1).forEach((id, i) => assert.ok(at(order[i]) >= 0 && at(order[i]) < at(id), `${order[i]} before ${id}`));
+  assert.match(html, /Pay at least/);
+  assert.ok(at("filters") < at("ranked") && at("ranked") < at("board"), "the filters column comes before the cards");
+});
+
+test("Filters (n) counts every active filter", () => {
+  const page = openPage({ data: pageData() });
+  page.run("state.where = 'US'; state.level = 'Mid'; state.pay = 100000; renderBoard()");
+  assert.equal(page.$("#nfilters").textContent, "(3)");
+});
+
+test("the Ranked for line names the resume's label and links to Your resume, only with a resume", () => {
+  const page = openPage({ data: pageData() });
+  assert.equal(page.$("#ranked").hidden, true);
+  withResume(page);
+  page.go("#jobs");
+  assert.equal(page.$("#ranked").hidden, false);
+  assert.equal(page.$("#ranked").innerHTML, 'Ranked for your <b>pasted resume</b>. <a href="#resume">Change</a>');
+  page.go("#mine");
+  assert.equal(page.$("#ranked").hidden, true);
+});
+
+test("below 1000 px Filters opens the sheet, and Escape closes it with focus back on the button", () => {
+  const page = openPage({ data: pageData() });
+  page.$("#toast").hidden = true;  // as the page starts; the stub's elements start shown
+  page.$("#filtersbtn").fire("click");
+  assert.ok(page.$("#filters").classList.contains("open"));
+  page.fireDoc("keydown", { key: "Escape" });
+  assert.ok(!page.$("#filters").classList.contains("open"));
+  assert.equal(page.doc.activeElement, page.$("#filtersbtn"));
+  assert.match(read("docs/index.html"), /<div class="fmore" id="fmore" role="group" aria-label="Filters">/);  // no hidden: [hidden] is !important, and the column must show
+});

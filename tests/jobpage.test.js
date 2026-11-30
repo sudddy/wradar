@@ -7,7 +7,7 @@ const { daysAgo, read, row, pageData, openPage, withResume } = require("./page-s
 const many = n => Array.from({ length: n }, (_, i) => row(i, { posted: daysAgo(1 + i / 10), first_seen: daysAgo(1 + i / 10) }));
 const keyOf = i => `co${i}|backend engineer ${i}`;
 const open = (page, key) => page.go(`#jobs/${encodeURIComponent(key)}`);
-const click = (page, n) => page.$("#list").fire("click", { target: { closest: s => (s === ".jitem" ? { dataset: { n: String(n) } } : null) } });
+const click = (page, n) => page.$("#list").fire("click", { target: { closest: s => (s === ".jlink" ? { dataset: { n: String(n) } } : null) } });
 const texts = page => page.scripts.filter(s => s.src.startsWith("text/"));
 const CANT = /wradar couldn't read the requirements in this posting\. <a href="https:\/\/acme\.test\/1" target="_blank" rel="noopener noreferrer">Read the full posting<\/a>\./;
 
@@ -27,7 +27,7 @@ test("a job opens on a page of its own at every width, and Back returns to the s
   assert.ok(!page.$("#board").classList.contains("showing") && !page.$("#view-jobs").classList.contains("jobopen"));
   assert.equal(page.run("nav.jobs.pg"), 1);
   assert.equal(ys.at(-1), 640);
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
 });
 
 test("Previous and Next step across pages, and Back lands on that job's page and card", () => {
@@ -44,13 +44,13 @@ test("Previous and Next step across pages, and Back lands on that job's page and
   assert.equal(page.hash(), "#jobs");
   assert.equal(page.run("nav.jobs.pg"), 1);
   assert.match(page.$("#list").innerHTML, /data-n="25" aria-current="true" tabindex="0"/);
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
 });
 
 test("Escape closes the job page at every width", () => {
   const page = openPage({ data: pageData() });
   open(page, keyOf(1));
-  page.$("#fmore").hidden = page.$("#toast").hidden = true;  // as the page starts; the stub's elements start shown
+  page.$("#toast").hidden = true;  // as the page starts; the stub's elements start shown
   page.fireDoc("keydown", { key: "Escape" });
   assert.equal(page.hash(), "#jobs");
   assert.ok(!page.$("#board").classList.contains("showing"));
