@@ -166,6 +166,16 @@ def summary(body, title, sec):
     return fit(best) if best else None
 
 
+def req_lines(sec):
+    """The asks as the posting words them: up to 8 must lines, then 5 soft and nice ones, without headings ("What We Look
+    For"), sub-headings ("…if you have…", "Requirements:") or scraps under 15 characters. None when there are none."""
+    def keep(lines, most):
+        return [cut(line, LINE_MAX) for line in lines
+                if len(line) >= 15 and not line.endswith((":", "…")) and not heading(line)[0]][:most]
+    must, nice = keep(sec["must"], 8), keep(sec["soft"] + sec["nice"], 5)
+    return dict(m=must, n=nice) if must or nice else None
+
+
 def tier_skills(names, title, sec, kw):
     """Each skill -> must (named in title or must section), nice, or left as plain mention."""
     must_t, nice_t = "\n".join(sec["must"]), "\n".join(sec["nice"] + sec["soft"])

@@ -225,6 +225,38 @@ class Summary(unittest.TestCase):
         self.assertEqual(rules.evaluate(job(summary="Given."), R, CUTOFF)["summary"], "Given.")
 
 
+class Lines(unittest.TestCase):
+    def test_twitch_and_checkr_lose_their_headings(self):
+        def lines(name):
+            body = (POSTINGS / f"{name}.txt").read_text()
+            return x.req_lines(x.split_sections(body))
+        tw, ck = lines("twitch"), lines("checkr")
+        self.assertTrue(tw["m"][0].startswith("A BA/BS in Statistics"))  # "You Have:" is gone
+        self.assertEqual(tw["m"][-1], "A track record of using data and models to influence product decisions and leadership.")
+        self.assertEqual((len(tw["m"]), len(tw["n"]), tw["n"][0]), (5, 5, "An MS or PhD in a quantitative field."))  # "Bonus Points" gone
+        self.assertTrue(ck["m"][0].startswith("3+ years of project management experience"))  # "What you bring" is gone
+        self.assertEqual(ck["n"], [])
+
+    def test_headings_sub_headings_and_short_lines_are_dropped(self):
+        sec = dict(must=["What We Look For", "You'll be successful in this role if you have…", "SQL",
+                         "5+ years of experience with SQL and Python in production.", "Requirements:"],
+                   soft=["Experience with dbt is a plus."], nice=["Nice to have", "Familiarity with Looker or Tableau dashboards."],
+                   other=[])
+        self.assertEqual(x.req_lines(sec), {"m": ["5+ years of experience with SQL and Python in production."],
+                                            "n": ["Experience with dbt is a plus.", "Familiarity with Looker or Tableau dashboards."]})
+
+    def test_caps_8_must_5_nice_and_240_characters(self):
+        long = "Experience shipping " + "very " * 70 + "large systems."
+        got = x.req_lines(dict(must=[long] * 10, soft=[], nice=[long] * 9, other=[]))
+        self.assertEqual((len(got["m"]), len(got["n"])), (8, 5))
+        self.assertTrue(all(len(line) <= 240 and line.endswith("…") for line in got["m"] + got["n"]))
+
+    def test_no_lines_is_none_and_evaluate_keeps_them(self):
+        self.assertIsNone(x.req_lines(dict(must=["Requirements"], soft=[], nice=[], other=["Anything."])))
+        self.assertEqual(rules.evaluate(job(description="Requirements\n5+ years of backend experience with Java."), R, CUTOFF)["lines"],
+                         {"m": ["5+ years of backend experience with Java."], "n": []})
+
+
 def row(**kw):
     base = dict(title="SWE", company="Acme", where=["US"], url="https://x.test/1", posted=NOW.isoformat(),
                 source="Greenhouse", posted_approx=False)
