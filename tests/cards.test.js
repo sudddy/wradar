@@ -123,3 +123,32 @@ test("below 1000 px Filters opens the sheet, and Escape closes it with focus bac
   assert.equal(page.doc.activeElement, page.$("#filtersbtn"));
   assert.match(read("docs/index.html"), /<div class="fmore" id="fmore" role="group" aria-label="Filters">/);  // no hidden: [hidden] is !important, and the column must show
 });
+
+// ---- Applications rows ----
+const snap = (i, s, at, more = {}) => ({ s, at, title: `Backend Engineer ${i}`, company: `Co${i}`, url: "https://acme.test/1", where: ["US"], ...more });
+const tracked = t => ({ at: "#mine", data: pageData(), storage: new Map([["wradar-tracker", JSON.stringify(t)]]) });
+
+test("an Applications row shows the dated mark, the title linked to its job page, company, place and pay, and the match", () => {
+  const page = withResume(openPage(tracked({ [keyOf(0)]: snap(0, "applied", "2026-11-26T15:00:00Z"), [keyOf(1)]: snap(1, "saved", "2026-11-27T15:00:00Z") })));
+  page.go("#mine");
+  const first = cardOf(page, 0);
+  assert.match(first, /^ class="mrow"><span class="tag applied">Applied Nov 26<\/span><div class="mwhat"><a class="jlink" href="#mine\/co0%7Cbackend%20engineer%200" data-n="\d+" aria-current="(true|false)" tabindex="(0|-1)">Backend Engineer 0<\/a><p>Co0, US, \$100k–150k, posted yesterday<\/p><\/div><span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span><\/li>/);
+  assert.match(cardOf(page, 1), /<span class="tag saved">Saved Nov 27<\/span>/);
+});
+
+test("only a hidden job has Show again, and it brings back the mark it had", () => {
+  const before = snap(2, "applied", "2026-11-20T15:00:00Z");
+  const page = openPage(tracked({ [keyOf(0)]: snap(0, "saved", "2026-11-27T15:00:00Z"), [keyOf(2)]: snap(2, "hidden", "2026-11-25T15:00:00Z", { was: before }) }));
+  assert.doesNotMatch(cardOf(page, 0), /Show again/);
+  page.run("mineSeg = 'hidden'; renderBoard()");
+  assert.match(cardOf(page, 2), /<span class="tag hidden">Hidden Nov 25<\/span>[^]*<button type="button" class="btn line mshow" data-n="0" tabindex="-1">Show again<\/button>/);
+  fire(page, ".mshow", 0);
+  assert.equal(JSON.parse(page.storage.get("wradar-tracker"))[keyOf(2)].s, "applied");
+});
+
+test("an Applications row has no Change button, and a delisted job shows its snapshot company and place and says it left the feed", () => {
+  const page = openPage(tracked({ "goneco|gone job": { s: "saved", at: "2026-11-27T15:00:00Z", title: "Gone Job", company: "GoneCo", url: "https://gone.test/1", where: ["Canada"] } }));
+  const html = page.$("#list").innerHTML;
+  assert.match(html, /<a class="jlink" href="#mine\/goneco%7Cgone%20job"[^>]*>Gone Job<\/a><p>GoneCo, Canada, No longer listed<\/p>/);
+  assert.doesNotMatch(html, /Change/);
+});

@@ -10,8 +10,8 @@
 .jtop .jco b { color: var(--ink); font-weight: 600; }
 .jtop .jwhen { margin-left: 4px; }
 .jtop .tag { margin-left: 0; }
-.jtop .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
-.jtop .match b { font-size: 15px; font-weight: 700; }
+.jtop .match, .mrow .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
+.jtop .match b, .mrow .match b { font-size: 15px; font-weight: 700; }
 .jsave { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .jsave:hover { background: var(--soft); color: var(--ink); }
 .jsave[aria-pressed="true"] { color: var(--accent); }
@@ -35,6 +35,15 @@
 .jfoot:empty { display: none; }
 .jfoot .adz { margin-left: auto; }
 .jlist .empty { grid-column: 1 / -1; }
+
+/* Applications: rows in one box, each with its dated mark, the title, where and pay, the match, and Show again for a hidden job. */
+.jlist:has(.mrow) { gap: 0; background: var(--pane); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 18px; }
+.mrow + .mrow { border-top: 1px solid var(--line); }
+.mrow .tag { margin-left: 0; min-width: 118px; text-align: center; }
+.mwhat { flex: 1 1 280px; min-width: 0; }
+.mwhat .jlink { font-weight: 650; font-size: 16px; }
+.mwhat p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
 
 /* A job opens on a page of its own at every width: the list page around it steps aside. */
 .board.showing .results, .jobopen .boardhead, .jobopen #ranked, .jobopen #nores, .jobopen #filters, .jobopen #olderwarn { display: none; }

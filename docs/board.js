@@ -181,16 +181,24 @@ function asks(j) {
   return `<div class="asks"><span class="asklabel">${must.length ? "They ask for" : "Skills mentioned"}</span>${years}${list.slice(0, 6).map(k => chip(j, k)).join("")}${list.length > 6 ? `<span class="more">+${list.length - 6} more</span>` : ""}</div>`;
 }
 
+const matchPill = j => (j.score == null ? "" : `<span class="match ${tier(j.score)}"><b>${j.score}</b> ${TIER[tier(j.score)].split(" ")[0]}</span>`);
+
 // The title is the card's one Tab stop; the Save icon and the Adzuna badge are for pointer and touch, beside it.
 function card(j, n, stop) {
   const s = statusOf(j), pay = payLabel(j.salary);
   const facts = [j.mode, rowPlace(j), j.level].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
-  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> <span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>${markTag(j)}${j.score == null ? "" : `<span class="match ${tier(j.score)}"><b>${j.score}</b> ${TIER[tier(j.score)].split(" ")[0]}</span>`}<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button></div>
+  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> <span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>${markTag(j)}${matchPill(j)}<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button></div>
     <h3 class="jt"><a class="jlink" href="${esc(hashFor(page, j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}" aria-label="${esc(rowLabel(j))}">${esc(j.title)}</a></h3>
     <p class="jfacts">${pay ? `<b>${esc(pay)}</b>` : ""}${facts}</p>
     ${j.summary ? `<p class="jsum">${esc(j.summary)}</p>` : '<p class="jsum none">This listing has no summary. Open the posting to read it.</p>'}
     ${asks(j)}
     <div class="jfoot">${sourceBadge(j)}${adzuna(j, ' tabindex="-1"')}</div></li>`;
+}
+
+// Applications: a row per job, its mark dated first. Marks change on the job page; a hidden job can also be shown again here.
+function mineRow(j, n, stop) {
+  const what = [j.company, j.where.join(" / "), payLabel(j.salary), j.delisted ? rowWhen(j) : `posted ${postedText(j)}`].filter(Boolean).join(", ");  // a job that left the feed says so
+  return `<li class="mrow${fromAdzuna(j) ? " adzrow" : ""}">${datedTag(j)}<div class="mwhat"><a class="jlink" href="${esc(hashFor("mine", j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}">${esc(j.title)}</a><p>${esc(what)}</p></div>${matchPill(j)}${statusOf(j) === "hidden" ? `<button type="button" class="btn line mshow" data-n="${n}" tabindex="-1">Show again</button>` : ""}${adzuna(j, ' tabindex="-1"')}</li>`;
 }
 
 function emptyText() {
@@ -204,7 +212,7 @@ function emptyText() {
 function renderList() {
   const t = tab(), first = t.pg * PER_PAGE, shown = rows.slice(first, first + PER_PAGE);
   const stop = shown.some(j => j.key === t.sel) ? t.sel : shown[0]?.key;  // the one row Tab lands on; arrows do the rest
-  $("#list").innerHTML = shown.map((j, n) => card(j, first + n, stop)).join("") || `<li class="empty">${emptyText()}</li>`;
+  $("#list").innerHTML = shown.map((j, n) => (page === "mine" ? mineRow : card)(j, first + n, stop)).join("") || `<li class="empty">${emptyText()}</li>`;
   renderPager();
 }
 

@@ -286,7 +286,7 @@ const ad = (site, n) => `https://www.adzuna.${site}/land/ad/${n}?se=x&utm_medium
 test("a saved Adzuna job that left the feed keeps its badge and Apply on Adzuna, though its snapshot has no source", () => {
   const gone = row(7, { url: ad("ca", 7), where: ["Canada"] }), snap = { s: "saved", at: daysAgo(0), title: gone.title, company: gone.company, url: gone.url, where: gone.where };
   const page = openPage({ data: pageData({ jobs: many(3) }), storage: new Map([["wradar-tracker", JSON.stringify({ [keyOf(7)]: snap })]]), at: "#mine" });
-  assert.ok(rowHtml(page, 7).startsWith(' class="jcard adzrow">'));
+  assert.ok(rowHtml(page, 7).startsWith(' class="mrow adzrow">'));
   assert.match(rowHtml(page, 7), /<a class="adz" href="https:\/\/www\.adzuna\.ca"/);
   page.go(board.hashFor("mine", keyOf(7)));
   assert.match(page.$("#detail").innerHTML, /<a class="adz" href="https:\/\/www\.adzuna\.ca"/);

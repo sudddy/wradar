@@ -420,8 +420,9 @@ function init() {
   document.addEventListener("click", e => { if (sheetOpen() && !e.composedPath().includes($("#filters"))) showMore(false); });
   $("#pager").addEventListener("click", e => { const b = e.target.closest("button[data-pg]"); if (b && +b.dataset.pg !== tab().pg) turnPage(+b.dataset.pg); });
   $("#list").addEventListener("click", e => {  // Enter on a title is a click too
-    const link = e.target.closest(".jlink"), save = !link && e.target.closest(".jsave");
+    const link = e.target.closest(".jlink"), save = !link && e.target.closest(".jsave"), show = !link && !save && e.target.closest(".mshow");
     if (link) { e.preventDefault(); clickRow(rows[+link.dataset.n]); } else if (save) setMark(rows[+save.dataset.n], "saved");
+    else if (show) hideJob(rows[+show.dataset.n]);  // on a hidden job, Hide shows it again with the mark it had
   });
   $("#list").addEventListener("keydown", e => {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
