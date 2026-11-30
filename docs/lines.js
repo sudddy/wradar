@@ -49,3 +49,24 @@ function markLine(text, { matchers, names, have }) {
 }
 
 if (typeof module !== "undefined") module.exports = { compileSkills, findMarks, markLine };
+
+// ---- Shards: docs/text/<tx>.js holds wtext(tx, {key: {m, n}}) for the rows in shard tx, loaded when one of its jobs opens ----
+const SHARD_TEXT = new Map(), SHARD_FAILED = new Set(), SHARD_ASKED = new Set();
+function wtext(tx, keyed) { SHARD_TEXT.set(tx, keyed); }  // the call each shard file makes
+
+// A row's lines: "loading" until its shard is in; null with none to show (delisted, data from before shards, a failed shard, no entry).
+function textOf(j) {
+  if (j.delisted || j.tx == null || SHARD_FAILED.has(j.tx)) return null;
+  if (!SHARD_TEXT.has(j.tx)) return "loading";
+  const keyed = SHARD_TEXT.get(j.tx);
+  return Object.hasOwn(keyed, j.key) ? keyed[j.key] : null;  // a key may be "constructor"
+}
+
+// A script tag, as for older.js, so a file:// copy works; ?v= asks for this scan's shard. Each shard is asked for once,
+// and one that loads without calling wtext counts as failed.
+function loadText(j, done) {
+  if (textOf(j) !== "loading" || SHARD_ASKED.has(j.tx)) return;
+  SHARD_ASKED.add(j.tx);
+  const end = () => { if (!SHARD_TEXT.has(j.tx)) SHARD_FAILED.add(j.tx); done(j.tx); };
+  document.head.append(Object.assign(document.createElement("script"), { src: `text/${j.tx}.js?v=${encodeURIComponent(D.generated_at)}`, onload: end, onerror: end }));
+}

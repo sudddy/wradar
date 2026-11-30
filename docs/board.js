@@ -1,5 +1,5 @@
 "use strict";
-// wradar board: Matching jobs (#jobs and #older) and Applications share one list and detail pane.
+// wradar board: Matching jobs (#jobs and #older) and Applications share one list; a job opens on its own page (jobpage.js).
 // The first half never touches the page, so tests can load it. The rest reads app.js and tracker.js at call time.
 const DAY = 864e5, FRESH_DAYS = 30, WORK_HOURS_A_YEAR = 2080;
 const BOARDS = ["jobs", "older", "mine"], PAGES = [...BOARDS, "resume", "insights", "sources"];
@@ -141,9 +141,9 @@ function joinOlder(rows) {
 // A job the detail waited for is announced, and on a phone a link opened there gets the focus route() gives it.
 function redrawBoard(sel, waited) {
   const was = document.activeElement, inList = $("#list").contains(was), inDetail = $("#detail").contains(was);
-  const covered = $("#board").classList.contains("showing") && !wide() && (!was || was === document.body);
+  const lost = $("#board").classList.contains("showing") && (!was || was === document.body);  // a job page that waited had nothing to focus
   renderBoard(true);
-  if (inDetail || covered) $("#dtitle")?.focus({ preventScroll: true });
+  if (inDetail || lost) $("#dtitle")?.focus({ preventScroll: true });
   else if (inList) focusBoard();
   if (!waited) return;
   $("#list .jitem[aria-current=true]")?.scrollIntoView({ block: "nearest" });
@@ -224,7 +224,7 @@ function countText(total, noPay, noMode) {
 
 // follow: the page turns to the selected job, as it does for a link.
 function renderBoard(follow = false) {
-  const t = tab(), mine = page === "mine", shown = t.sel;
+  const t = tab(), mine = page === "mine";
   store.set("wradar-filters", state);
   $("#boardtitle").textContent = mine ? "Applications" : me ? "Matching jobs" : "All jobs";
   $("#filters").hidden = mine;
@@ -241,108 +241,17 @@ function renderBoard(follow = false) {
   const link = !!parseHash(location.hash).key, at = rows.findIndex(j => j.key === t.sel);
   if (at >= 0 && (link || follow)) t.pg = pageOf(at);
   t.pg = Math.max(0, Math.min(t.pg, pageOf(rows.length - 1)));  // fewer rows, fewer pages
-  if (!link && pageOf(at) !== t.pg) t.sel = wide() && rows.length ? rows[t.pg * PER_PAGE].key : null;  // a job off this page, or not listed, gives way
+  if (!link && pageOf(at) !== t.pg) t.sel = null;  // a job off this page, or not listed, gives way
   if (!mine) renderFilters(got);
   $("#count").textContent = countText(mine ? rows.length : pool().length, got.noPay, got.noMode);
   renderList();
-  $("#detail").innerHTML = detail(rowOf(t.sel));
-  if (t.sel !== shown) $("#detail").scrollTop = 0;  // another job now, so it starts at its title
-}
-
-// ---- Detail ----
-const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-const NOT_LISTED = '<span class="na">Not listed</span>';
-
-function payFact(s) {
-  if (!s) return NOT_LISTED;
-  const sign = CURRENCY[s.cur] || s.cur + " ";
-  return `${esc(payLabel(s))} a year${s.per === "hour" ? `, from ${esc(sign)}${s.min}–${s.max} an hour` : ""}`;
-}
-
-function gauge(j) {
-  const c = 2 * Math.PI * 30, v = j.score / 100 * c;
-  return `<div class="gauge ${tier(j.score)}">
-    <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle class="g-track" cx="38" cy="38" r="30" fill="none" stroke-width="7"/>
-      <circle class="g-val" cx="38" cy="38" r="30" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="${v.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>
-      <text x="38" y="45" text-anchor="middle">${j.score}</text></svg></div>`;
-}
-
-const part = p => `<li${p.max ? "" : ' class="off"'}><b>${esc(p.name)}</b><i style="--w:${p.max ? Math.round(100 * p.got / p.max) : 0}%"></i><span>${esc(p.note)}</span></li>`;
-const advice = (title, lines, cls) => (lines.length ? `<section class="card advice ${cls}"><h3>${title}</h3><ul>${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul></section>` : "");
-
-function reading(j) {
-  if (!j.fit) return '<div class="nudge"><p><b>How well do you fit?</b> Add your resume to see your match for this job, and what to do before you apply.</p><a class="btn" href="#resume">Add your resume</a></div>';
-  return `<section class="card fitbox" aria-labelledby="fith">
-      <div class="fithead">${gauge(j)}<div><h3 id="fith">${TIER[tier(j.score)]}, ${j.score}</h3><p class="note">From your role, seniority, years, skills and degree.</p></div></div>
-      <ol class="parts">${j.fit.parts.map(part).join("")}</ol>
-    </section>
-    <div class="advicegrid">${advice("Why you fit", j.fit.fits, "fit")}${advice("Gaps", j.fit.gaps, "gaps")}${advice("Next steps", j.fit.next, "next")}</div>`;
-}
-
-// Required, preferred and other skills, each marked against the resume when there is one.
-function requirements(j) {
-  const have = k => me.skills.includes(k);  // j.fit is there only with a resume
-  const item = k => (j.fit ? `<li class="${have(k) ? "have" : "miss"}">${esc(k)}<span class="sr">, ${have(k) ? "on" : "not on"} your resume</span></li>` : `<li>${esc(k)}</li>`);
-  const group = (title, a) => (a.length ? `<div class="req"><h4>${title}</h4><ul class="reqs">${a.map(item).join("")}</ul></div>` : "");
-  const rest = j.skills.filter(k => !j.must.includes(k) && !j.nice.includes(k));
-  const body = group("Must-haves", j.must) + group("Nice to have", j.nice) + group(j.must.length + j.nice.length ? "Also mentioned" : "Skills named", rest);
-  const legend = j.fit ? '<p class="reqkey" aria-hidden="true"><span class="have">On your resume</span><span class="miss">Not on your resume</span></p>' : "";
-  return `<section class="card half"><h3>Skills this job asks for</h3>${body ? legend + body : '<p class="na">This posting names none of the skills wradar knows.</p>'}</section>`;
-}
-
-const DEGREE = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
-function about(j) {
-  const degree = j.degree ? `${esc(DEGREE[j.degree.level] || j.degree.level)}, ${esc(j.degree.req)}` : "Not stated";
-  return `<section class="card half"><h3>About this job</h3><dl class="facts">${fact("Pay", payFact(j.salary))}${fact("Work mode", j.mode ? esc(j.mode) : NOT_LISTED)}
-      ${fact("Where", esc(j.where.join(" / ")))}${fact("Location as posted", esc(j.location || "Not listed"))}${fact("Role", esc(j.role))}${fact("Seniority", esc(j.level))}
-      ${fact("Job type", esc(j.type))}${fact("Experience asked", j.years_required ? j.years_required + "+ years" : "Not stated")}${fact("Degree", degree)}
-      ${fact("Posted", postedText(j))}${fact("Found on", esc(j.source))}${fact("Applicants", j.applicants == null ? '<span class="na">Not available</span>' : esc(j.applicants))}</dl></section>`;
-}
-
-function pills(j) {
-  const pay = payLabel(j.salary);
-  return `<ul class="pills">${[pay ? `<li class="pay">${esc(pay)}</li>` : '<li class="na">Pay not listed</li>', j.mode && `<li>${esc(j.mode)}</li>`,
-    rowPlace(j) && `<li>${esc(rowPlace(j))}</li>`, `<li>Posted ${esc(postedText(j))}</li>`].filter(Boolean).join("")}</ul>`;
-}
-
-function actions(j) {  // an Adzuna job's link is an Adzuna redirect, so its button says so
-  const link = /^https?:\/\//.test(j.url)
-    ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" data-do="open"><span class="onwide">${fromAdzuna(j) ? "Apply on Adzuna" : "Apply on company site"}</span><span class="onphone">Apply</span><span class="sr"> (opens in a new tab)</span></a>`
-    : '<span class="na">No link for this posting</span>';
-  const mark = (s, label) => `<button type="button" class="btn line mark" data-do="${s}" aria-pressed="${statusOf(j) === s}">${label}</button>`;
-  const ask = statusOf(j) === "applied" ? "" : `<p class="dask" id="dask" hidden><span>Did you apply?</span>
-    <button type="button" class="btn" data-do="yes">Yes, mark applied</button><button type="button" class="btn line" data-do="no">Not yet</button></p>`;
-  return `<div class="dactions">${link}${mark("applied", "Applied")}${mark("saved", "Save")}${mark("hidden", "Hide")}${ask}</div>`;
-}
-
-function dnav(j) {
-  const at = j ? rows.findIndex(r => r.key === j.key) : -1;
-  const moves = at < 0 ? "" : `<span class="dpos">${at + 1} of ${rows.length.toLocaleString()}</span>
-    <button type="button" class="btn line" data-do="prev"${at ? "" : " disabled"}>Previous</button>
-    <button type="button" class="btn line" data-do="next"${at + 1 < rows.length ? "" : " disabled"}>Next</button>`;
-  return `<div class="dnav"><button type="button" class="btn line back" data-do="back">Back</button>${moves}</div>`;
-}
-
-const LOOKING = "Loading this job…";  // until older.js is in, a job not found may be in it
-
-function detail(j) {
-  if (!j) return `${dnav()}<div class="card empty">${!tab().sel ? "Pick a job from the list to see the details." : olderIn ? "This job is no longer listed." : LOOKING}</div>`;
-  const note = text => `<p class="dnote">${text}</p>`;
-  // One card per question: what and where, how well you fit, what to say, what it asks for, the rest.
-  return `${dnav(j)}
-    <section class="card dmain">
-      <header class="dhead"><p class="dco"><span>${esc(j.company)}</span>${markTag(j, true)}${adzuna(j)}</p><h2 id="dtitle" tabindex="-1">${esc(j.title)}</h2>${j.delisted ? "" : pills(j)}</header>
-      ${actions(j)}
-      ${rows.some(r => r.key === j.key) ? "" : note("This job isn't in the current list.")}
-      ${j.delisted ? note(olderIn ? "This job wasn't in the last scan, so it may be closed." : LOOKING) : isOlder(j) ? note(`Posted ${postedText(j)}. Check the job is still open before you spend time on it.`) : ""}
-    </section>
-    ${j.delisted ? `<section class="card"><dl class="facts">${fact("Where", esc(j.where.join(" / ")))}</dl></section>` : `${reading(j)}${requirements(j)}${about(j)}`}`;
+  if (link) drawJob(rowOf(t.sel)); else $("#detail").innerHTML = "";
 }
 
 // ---- Moving between jobs ----
-// Keeps the list as it is, so focus stays put and arrow keys stay quick.
+// On the job page: that job, at the top of the page, with focus on its title. On the list: the roving focus moves, nothing opens.
 function select(key) {
-  const t = tab(), at = rows.findIndex(j => j.key === key);
+  const t = tab(), at = rows.findIndex(j => j.key === key), open = $("#board").classList.contains("showing");
   t.sel = key;
   if (at >= 0 && pageOf(at) !== t.pg) { t.pg = pageOf(at); renderList(); }  // stepping past either end of a page turns it
   document.querySelectorAll("#list .jitem").forEach(b => {
@@ -350,12 +259,16 @@ function select(key) {
     b.setAttribute("aria-current", on);
     b.tabIndex = on ? 0 : -1;
   });
-  $("#detail").innerHTML = detail(rowOf(key));
-  $("#detail").scrollTop = 0;
-  history.replaceState(null, "", hashFor(page, key));
-  const row = $("#list .jitem[aria-current=true]");
-  row?.scrollIntoView({ block: "nearest" });
-  (wide() || !$("#board").classList.contains("showing") ? row : $("#dtitle"))?.focus({ preventScroll: true });  // on a phone the title shows only in the open detail
+  if (open) {
+    drawJob(rowOf(key));
+    history.replaceState(null, "", hashFor(page, key));
+    scrollTo(0, 0);
+    $("#dtitle")?.focus({ preventScroll: true });
+  } else {
+    const row = $("#list .jitem[aria-current=true]");
+    row?.scrollIntoView({ block: "nearest" });
+    row?.focus({ preventScroll: true });
+  }
   announce(`${at + 1} of ${rows.length.toLocaleString()}, ${rowOf(key)?.title}`);
 }
 
@@ -365,10 +278,9 @@ function step(d) {
   if (next) select(next.key);
 }
 
-// A row's hash is pushed on a phone, so the system Back button closes the detail.
-// The key may be in the hash already, from arrow keys or a wider screen, so the page's own hash goes first and the push always lands.
+// A row's hash is pushed, so the system Back button closes the job page.
+// The key may be in the hash already, so the page's own hash goes first and the push always lands.
 function openRow(j) {
-  if (wide()) return select(j.key);
   history.replaceState(null, "", "#" + page);
   pushed = true;
   location.hash = hashFor(page, j.key);
@@ -385,15 +297,15 @@ function closeDetail() {
   if (pushed) history.back(); else location.replace("#" + page);
 }
 
-// Puts another job in the detail after the current one left the list.
+// After a job leaves the list or comes back: the job page shows that job, the list moves its focus there.
 function moveTo(key) {
   tab().sel = key;
-  history.replaceState(null, "", key ? hashFor(page, key) : "#" + page);
+  history.replaceState(null, "", key && parseHash(location.hash).key ? hashFor(page, key) : "#" + page);
   route();
 }
 
 function focusBoard() {
-  ($("#board").classList.contains("showing") && !wide() ? $("#dtitle") : $("#list .jitem[aria-current=true]"))?.focus({ preventScroll: true });
+  ($("#board").classList.contains("showing") ? $("#dtitle") : $("#list .jitem[aria-current=true]"))?.focus({ preventScroll: true });
 }
 
 function act(name) {

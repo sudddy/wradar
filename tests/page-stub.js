@@ -13,7 +13,7 @@ const job = (over = {}) => ({ title: "Software Engineer", company: "Acme", where
 // Each selector is one stub element,
 // so a test reads what a render wrote (textContent, innerHTML) and calls the handlers the page set.
 const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
-const SCRIPTS = ["match.js", "resume.js", "board.js", "lines.js", "tracker.js", "scan.js", "app.js"].map(f => [f, read("docs/" + f)]);
+const SCRIPTS = ["match.js", "resume.js", "board.js", "lines.js", "jobpage.js", "tracker.js", "scan.js", "app.js"].map(f => [f, read("docs/" + f)]);
 const REAL = (() => { const sandbox = { window: {} }; vm.runInNewContext(read("docs/jobs.js"), sandbox); return sandbox.window.JOB_DATA; })();
 const RESUME = read("tests/fixtures/priya-raman.txt");
 const row = (n, over) => job({ title: `Backend Engineer ${n}`, company: `Co${n}`, posted: daysAgo(1 + n), first_seen: daysAgo(1 + n),
@@ -24,7 +24,7 @@ const pageData = (over = {}) => ({ generated_at: new Date(Date.now() - 2 * 36e5)
 
 // older: the JOB_OLDER that older.js holds, null for no such file, or "wait" to leave it loading until page.older() is called.
 function openPage({ wide = true, keyboard = false, storage = new Map(), data = pageData(), at = "#jobs", older = null } = {}) {
-  const els = {}, scripts = [], winOn = {}, back = [], frames = [], doc = { activeElement: null };
+  const els = {}, scripts = [], winOn = {}, docOn = {}, back = [], frames = [], doc = { activeElement: null };
   let hash = at;
   const fire = (on, type, e = {}) => (on[type] || []).forEach(fn => fn({ preventDefault() {}, composedPath: () => [], ...e }));
   const element = () => {
@@ -41,7 +41,7 @@ function openPage({ wide = true, keyboard = false, storage = new Map(), data = p
   };
   Object.assign(doc, {
     querySelector: s => (s.startsWith("script") ? scripts.find(x => s.includes(`"${x.src}"`)) || null : (els[s] ||= element())),
-    querySelectorAll: () => [], addEventListener() {}, createElement: element, head: { append: x => scripts.push(x) },
+    querySelectorAll: () => [], addEventListener: (type, fn) => (docOn[type] ||= []).push(fn), createElement: element, head: { append: x => scripts.push(x) },
   });
   const changed = () => fire(winOn, "hashchange");
   const context = vm.createContext({
@@ -68,7 +68,7 @@ function openPage({ wide = true, keyboard = false, storage = new Map(), data = p
   const olderTag = scripts.find(isOlder);
   const finish = more => { if (more) { context.JOB_OLDER = more; olderTag.onload(); } else olderTag.onerror(); };
   if (older !== "wait") finish(older);
-  return { $: doc.querySelector, doc, run, go, scripts, storage, context, older: finish, olderFrame, fireWindow: (type, e) => fire(winOn, type, e), hash: () => hash };
+  return { $: doc.querySelector, doc, run, go, scripts, storage, context, older: finish, olderFrame, fireWindow: (type, e) => fire(winOn, type, e), fireDoc: (type, e) => fire(docOn, type, e), hash: () => hash };
 }
 const withResume = page => { page.context.RESUME = RESUME; page.run("useResume('Pasted resume', RESUME)"); return page; };
 

@@ -13,7 +13,6 @@ const store = {  // per-browser memory; the app works the same without it
   get: k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const wide = () => matchMedia("(min-width: 821px)").matches;
 const roomy = () => matchMedia("(min-width: 1024px)").matches;  // every quick filter fits on one line
 const LADDER = D?.rules?.ladder || ["Junior", "Mid", "Senior", "Staff+"];  // data from before the ladder has these four
 const DAYS = [2, 3, 7, FRESH_DAYS];  // the Posted choices; Over 30 days ago is #older
@@ -335,22 +334,24 @@ const VIEWS = { resume: renderResume, insights: renderInsights, sources: renderS
 function route() {
   const { view: named, key } = parseHash(location.hash);
   const view = !location.hash.slice(1) && !me ? "resume" : named, moved = view !== page;  // a first visit starts at step 1
-  const closing = !key && $("#board").classList.contains("showing");
-  if (moved && nav[page]) nav[page].y = scrollY;
+  const shown = $("#board").classList.contains("showing") ? nav[page].sel : null;  // the job on show, after any Previous or Next
+  const opening = !!key && (moved || key !== shown), closing = !key && !moved && shown != null;  // leaving the board isn't closing
+  if (moved && nav[page]) nav[page].y = shown != null ? nav[page].ly : scrollY;  // a list's own spot, not its open job's
+  if (opening && nav[view]) nav[view].ly = moved ? nav[view].y : scrollY;
   if (moved && page === "resume") justRead = false;
   page = view;
   if (key) tab().sel = key;
   else pushed = false;
   $("#view-jobs").hidden = !BOARDS.includes(view);
   Object.keys(VIEWS).forEach(x => { $("#view-" + x).hidden = x !== view; });
-  $("#board").classList.toggle("showing", !!key);  // on a phone the hash owns the detail, so system Back closes it
-  const covered = !!key && !wide();  // the phone detail covers the page, so what's behind it leaves the tab order
-  document.querySelectorAll(".top, .foot, .boardhead, #nores, #filters, #olderwarn, .results").forEach(el => { el.inert = covered; });
+  $("#board").classList.toggle("showing", !!key);  // the hash owns the job page, so system Back closes it
+  $("#view-jobs").classList.toggle("jobopen", !!key);  // cards.css hides the list page around it
   if (VIEWS[view]) { renderCounts(); VIEWS[view](); } else renderBoard();  // the board renders its own counts
-  if (moved) window.scrollTo(0, nav[view]?.y || 0);
-  if (key) $("#list .jitem[aria-current=true]")?.scrollIntoView({ block: "nearest" });
-  if (key && !wide()) { $("#detail").scrollTop = 0; $("#dtitle")?.focus({ preventScroll: true }); }
-  if (closing) focusBoard();
+  if (opening) window.scrollTo(0, 0);
+  else if (closing) window.scrollTo(0, nav[view].ly || 0);
+  else if (moved) window.scrollTo(0, nav[view]?.y || 0);
+  if (opening) $("#dtitle")?.focus({ preventScroll: true });
+  if (closing) { $("#list .jitem[aria-current=true]")?.scrollIntoView({ block: "nearest" }); focusBoard(); }
 }
 function refresh() { scoreJobs(); route(); }
 
@@ -428,7 +429,7 @@ function init() {
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (!$("#fmore").hidden) { showMore(false); $("#filtersbtn").focus(); }
-    else if (!closeToast() && parseHash(location.hash).key && !wide()) closeDetail();
+    else if (!closeToast() && parseHash(location.hash).key) closeDetail();
   });
 
   $("#file").addEventListener("change", e => { onFile(e.target.files[0]); e.target.value = ""; });
@@ -459,7 +460,6 @@ function init() {
   });
 
   window.addEventListener("hashchange", route);
-  matchMedia("(min-width: 821px)").addEventListener?.("change", route);  // a phone turned sideways may stop covering the list with the detail
   window.addEventListener("storage", e => {  // a mark made in another tab; Your resume isn't redrawn, so text being typed there stays
     if (e.key === "wradar-tracker") { loadTracker(); BOARDS.includes(page) ? route() : renderCounts(); }
     if (e.key === "wradar-clicked") { loadClicks(); if (BOARDS.includes(page)) redrawBoard(); }  // focus stays where it was

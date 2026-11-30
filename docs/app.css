@@ -194,7 +194,6 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 .minctl b { font-variant-numeric: tabular-nums; min-width: 3ch; }
 .minctl.off { opacity: .45; }
 
-.board { display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
 .results { min-width: 0; }
 .resbar { display: flex; justify-content: space-between; align-items: center; gap: 4px 14px; min-height: 40px; font-size: 14px; color: var(--muted); }
 .resctl { flex: none; display: flex; align-items: center; gap: 14px; }
@@ -238,24 +237,16 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 .pages .btn { min-width: 36px; padding-inline: 8px; }
 .pages .gap { min-width: 20px; align-self: center; text-align: center; color: var(--muted); }
 
-/* The detail is a column of cards, two wide where the space allows: one card per question about the job. */
-.detail { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 12px); max-height: calc(100dvh - var(--top-h) - 24px); overflow: auto;
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-content: start; padding: 4px; }  /* room for focus rings */
-.detail > * { grid-column: 1 / -1; }
-.detail > .half { grid-column: auto; }
-.detail:focus, #dtitle:focus { outline: none; }
 .card { background: var(--pane); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; min-width: 0; }
 .card.empty { border-style: dashed; padding: 48px 24px; }
 .card > p { margin: 0; }
-.dmain { display: grid; gap: 16px; }
 .dnav { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .dnav .btn { padding: 5px 12px; font-size: 13.5px; }
-.dnav .back { display: none; }
-.dpos { margin-right: auto; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.dnav .back { margin-right: auto; }
+.dpos { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .dco { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 15px; font-weight: 550; color: var(--muted); margin: 0 0 4px; }  /* the company, then the job's mark and any Adzuna badge at the right */
 .dco > :first-child { margin-right: auto; }
 .dco .tag { margin-left: 0; }
-.dhead h2 { font-size: 27px; line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; }
 .pills { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pills li { padding: 4px 11px; border-radius: 999px; background: var(--soft); font-size: 13.5px; }
 .pills .pay { background: var(--have-bg); color: var(--have); font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -266,7 +257,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 
 .fitbox { display: grid; grid-template-columns: minmax(170px, auto) minmax(0, 1fr); gap: 14px 28px; align-items: center; }
 .fithead { display: flex; gap: 14px; align-items: center; }
-.fithead h3 { font-size: 17px; font-weight: 650; }
+.fithead h2 { font-size: 17px; font-weight: 650; }
 .fithead .note { margin: 2px 0 0; font-size: 13px; max-width: 22ch; }
 .gauge svg { display: block; }
 .gauge .g-track { stroke: var(--line); }
@@ -290,7 +281,7 @@ textarea { width: 100%; min-height: 180px; background: var(--pane); border: 1px 
 .dsec p { margin: 0; }
 .reqkey { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: -2px 0 12px; font-size: 12.5px; color: var(--muted); }
 .req + .req { margin-top: 12px; }
-.req h4 { font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.req h3 { font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 .reqs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .reqs li { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13.5px; }
 .reqs .have, .reqkey .have { color: var(--have); }
@@ -341,7 +332,6 @@ details.more summary { cursor: pointer; font-size: 14px; color: var(--muted); ma
   .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fitbox { grid-template-columns: minmax(0, 1fr); }
-  .detail > .half { grid-column: 1 / -1; }
 }
 @media (max-width: 1023px) {
   .onroomy, .scanned { display: none; }
@@ -374,7 +364,6 @@ details.more summary { cursor: pointer; font-size: 14px; color: var(--muted); ma
   .boardhead h1 { font-size: 24px; }
   .filters { padding: 12px; }
   .flabel { min-width: 0; flex-basis: 100%; }
-  .board { grid-template-columns: minmax(0, 1fr); }
   .resbar { flex-wrap: wrap; padding-block: 2px 8px; min-height: 35px; }
   .jitem { padding: 12px 14px; gap: 12px; align-items: start; }
   .jlist .adz { right: 14px; bottom: 12px; }
@@ -383,17 +372,7 @@ details.more summary { cursor: pointer; font-size: 14px; color: var(--muted); ma
   .match { width: 42px; height: 42px; font-size: 16.5px; }
   .pager .btn { min-height: 44px; }
   .pages .btn { min-width: 40px; }
-  .detail { display: none; position: fixed; inset: 0; z-index: 30; max-height: none; grid-template-columns: minmax(0, 1fr); gap: 12px; background: var(--bg); overscroll-behavior: contain;
-    padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-  .board.showing .detail { display: grid; }
-  .dnav { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
-    background: var(--pane); border-bottom: 1px solid var(--line); }
-  .dnav .back { display: inline-flex; margin-right: auto; }
   .dnav .btn { min-height: 44px; padding-inline: 12px; }
-  .dpos { order: 2; margin-right: 0; }
-  .dnav [data-do="prev"] { order: 3; }
-  .dnav [data-do="next"] { order: 4; }
-  .dhead h2 { font-size: 23px; }
   .onwide { display: none; }
   .onphone { display: inline; }
   .dactions { position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 6px;
