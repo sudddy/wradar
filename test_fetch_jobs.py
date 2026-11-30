@@ -221,6 +221,24 @@ class Summary(unittest.TestCase):
         self.assertEqual(x.summary(body, "Senior Engineer, Ledger", x.split_sections(body)),
                          "The Ledger team builds the systems that move money between our partners and our customers.")
 
+    def test_we_are_looking_for_counts_like_as_a_and_company_lines_count_against(self):  # tuned on six live boards, Nov 30
+        def pick(*lines):
+            body = "\n".join(lines)
+            return x.summary(body, "Senior Designer", x.split_sections(body))
+        hiring = "We're looking for a product designer to shape how small businesses get paid on our platform."
+        self.assertEqual(pick("Acme builds payment tools for the small businesses that keep every Main Street running.", hiring), hiring)
+        duty = "Build the systems that settle payments between our partners and our merchants every single day."
+        self.assertEqual(pick("Acme is a payments company that serves millions of small businesses across America.", duty), duty)
+        self.assertEqual(pick("At Acme, risk management is not just part of the business, it is the business itself.", duty), duty)
+        self.assertEqual(pick("This is a hands-on role shaping how millions of small businesses get paid every day.", duty),
+                         "This is a hands-on role shaping how millions of small businesses get paid every day.")  # "This is" isn't a company line
+
+    def test_signals_count_only_in_the_text_a_card_shows(self):
+        late = "Our platform moves money for " + "many small businesses and their customers, " * 6 + "and we're looking for a designer to join us."
+        duty = "Design the screens that settle payments between our partners and our merchants every single day."
+        body = "\n".join([duty, late])  # scored on the whole line, late's hiring phrase would win it
+        self.assertEqual(x.summary(body, "Designer", x.split_sections(body)), duty)  # it's past 220 characters, so it doesn't count
+
     def test_a_source_summary_wins(self):  # Adzuna's snippet, cut by its adapter
         self.assertEqual(rules.evaluate(job(summary="Given."), R, CUTOFF)["summary"], "Given.")
 

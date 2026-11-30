@@ -123,8 +123,9 @@ SUMMARY_MAX, LINE_MAX = 220, 240  # characters: a card's summary, one requiremen
 SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 ROLE_H = re.compile(r"(?:about )?(?:the|this|your) (?:role|opportunity|position|job|impact)|role (?:overview|summary)"
                     r"|(?:position|job) (?:summary|overview)|your impact|what you'll do")
-ROLE_LEAD = re.compile(r"^As (?:a|an|the)\b|\byou(?: will|'ll)\b", re.I)
-MISSION = re.compile(r"\bour mission\b|\bwe exist\b|^At [A-Z][\w&.' -]*, we\b")  # the company's; "Their mission is…" is the role's (Zocdoc)
+ROLE_LEAD = re.compile(r"^As (?:a|an|the)\b|\byou(?: will|'ll)\b|\bwe(?:'re| are) (?:looking for|seeking|hiring)\b|\b(?:seeking|looking for) an?\b", re.I)
+MISSION = re.compile(r"\bour mission\b|\bwe exist\b|^At [A-Z][\w&.' -]*,")  # the company's; "Their mission is…" is the role's (Zocdoc)
+ABOUT = re.compile(r"^(?!(?:This|It|That|There|Here) )(?:The |Our )?(?:[A-Z][\w&.'()-]*\s?){1,6} (?:is|are) (?:a|an|the|how)\b")  # "Stripe is a…"
 
 
 def cut(s, cap):
@@ -147,7 +148,8 @@ def fit(s, cap=SUMMARY_MAX):
 def summary(body, title, sec):
     """The posting's own sentence about the role. Candidates are long lines outside the requirement sections that aren't
     headings, boilerplate or pay; the title's words, "As a…" or "you will", and a role heading above count for a line, the
-    company's mission against it. Ties go to the first. None with no candidates."""
+    company's mission or a line about the company ("Acme is a…") against it, all read in the part a card would show.
+    Ties go to the first. None with no candidates. Tuned on five captured postings and six live Greenhouse boards (Nov 30)."""
     other, segs = set(sec["other"]), [t.strip().lower() for t in re.split(r"[,|/()–—]|\s-\s", title) if len(t.strip()) >= 4]
     names = [re.compile(rf"(?<!\w){re.escape(t)}(?!\w)") for t in segs + [title.lower()]]
     best, top, under = None, None, False
@@ -158,12 +160,12 @@ def summary(body, title, sec):
             continue
         if line not in other or len(line) < 60 or kind or END.search(line) or salary(line, ["US"]):
             continue
-        low = line.lower()
-        score = (3 * any(n.search(low) for n in names) + 2 * bool(ROLE_LEAD.search(line)) + under
-                 - 2 * bool(MISSION.search(line)))
+        shown = fit(line)
+        score = (3 * any(n.search(shown.lower()) for n in names) + 2 * bool(ROLE_LEAD.search(shown)) + under
+                 - 2 * bool(MISSION.search(shown)) - bool(ABOUT.search(shown)))
         if top is None or score > top:
-            best, top = line, score
-    return fit(best) if best else None
+            best, top = shown, score
+    return best
 
 
 def req_lines(sec):
