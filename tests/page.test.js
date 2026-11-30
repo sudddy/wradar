@@ -255,7 +255,7 @@ test("on a phone a row opens even when its key is already in the hash, and Back 
 
 test("on a phone arrow keys move focus with the highlight, and Next in the detail keeps it on the title", () => {
   const page = openPage({ wide: false });
-  for (let n = 0; n < 2; n++) page.$("#list").fire("keydown", { key: "ArrowDown", target: { closest: () => true } });
+  page.$("#list").fire("keydown", { key: "ArrowDown", target: { closest: () => true } });  // from the first card, the Tab stop
   assert.equal(page.run("nav.jobs.sel"), page.run("rows[1].key"));
   assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
   page.run("openRow(rows[1])");

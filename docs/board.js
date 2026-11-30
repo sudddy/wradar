@@ -298,7 +298,7 @@ function select(key) {
 
 function step(d) {
   const t = tab(), at = rows.findIndex(j => j.key === t.sel);
-  const next = at < 0 ? rows[t.pg * PER_PAGE] : rows[at + d];  // with nothing selected, this page's first row
+  const next = at < 0 ? rows[t.pg * PER_PAGE + Math.max(d, 0)] : rows[at + d];  // with nothing selected, focus is on this page's first card
   if (next) select(next.key);
 }
 

@@ -53,10 +53,12 @@ test("the title link is the card's one Tab stop, the Save icon stays out of the 
   assert.equal(html.match(/class="jlink"[^>]*tabindex="0"/g).length, 1);
   assert.doesNotMatch(html, /class="jsave"[^>]*tabindex="0"/);
   assert.match(html, /<button type="button" class="jsave" data-n="0" tabindex="-1" aria-pressed="false" aria-label="Save Backend Engineer 0 at Co0">/);
-  arrow(page, "ArrowDown");
+  arrow(page, "ArrowDown");  // focus starts on the first card, the Tab stop, so the first press moves to the second
   arrow(page, "ArrowDown");
   assert.equal(page.hash(), "#jobs");
   assert.ok(!page.$("#board").classList.contains("showing"));
+  assert.equal(page.run("nav.jobs.sel"), page.run("rows[2].key"));
+  arrow(page, "ArrowUp");
   assert.equal(page.run("nav.jobs.sel"), page.run("rows[1].key"));
   assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
 });

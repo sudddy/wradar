@@ -88,8 +88,8 @@ test("a page change shows its rows and selects nothing at any width; focus goes 
     assert.equal(page.doc.activeElement, page.$("#list .jlink"));
     assert.equal(page.$("#live").textContent, "Showing 51–60 of 60");
     assert.equal(page.hash(), "#jobs");
-    arrow(page, "ArrowDown");
-    assert.equal(page.run("nav.jobs.sel"), keyOf(50));
+    arrow(page, "ArrowDown");  // from the page's first card, where focus is
+    assert.equal(page.run("nav.jobs.sel"), keyOf(51));
   }
 });
 
