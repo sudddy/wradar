@@ -36,19 +36,21 @@ Scripts are classic and load in order: `jobs.js`, `match.js`, `resume.js`, `boar
 
 ### Data contract
 
-`docs/jobs.js`: `{generated_at, slow_fetched_at, keywords, rules, sources[], jobs[]}`, with `jobs[]` holding rows posted (or first seen) in the last 30 days at scan time. `docs/older.js`: `window.JOB_OLDER = {generated_at, jobs[]}` with the rest, and the same `generated_at`.
+`docs/jobs.js`: `{generated_at, slow_fetched_at, keywords, rules, sources[], jobs[]}`, with `jobs[]` holding rows posted (or first seen) in the last 30 days at scan time. `docs/older.js`: `window.JOB_OLDER = {generated_at, jobs[]}` with the rest, and the same `generated_at`. `docs/text/<tx>.js`: `wtext(<tx>, {"<job key>": {"m": [must lines], "n": [nice lines]}, …});`, the requirement lines of every row in both files whose shard is `tx` (`SHARDS`, 128, in `scan_state.py`); a row with no lines has no entry. `write_shards()` deletes a shard file no row uses, and `load_previous()` reads the shards back into each row's `lines`, so held-over and failed sources keep theirs.
 
 - `slow_fetched_at`: when the slow sources last ran. See the gate under source quirks.
 - `rules`: `max_age_days, locations, scan_url, levels, ladder, families, roles, segment, fields, backend, frontend`. The last seven are Python's level and role rules, exported so the resume reader reuses them; their regexes must be valid in JavaScript with flag `i` (no inline flags, fixed-width lookbehinds only).
   - `levels`: `[[name, regex]]`, first match wins. `ladder`: the level names in rank order, Intern, Junior, Mid, Senior, Staff+, Manager, Senior Manager, Director, Senior Director, VP, C-level; the Level filter reads it.
   - `families`: the engineering families. `roles`: `[[name, regex, field]]` for the other families (`Engineering` hands off to `families` and the skills fallback). `segment`: the regex that splits a title into segments. `fields`: `{family: field}` for every value `role` can take, with 15 fields (Engineering, Data & research, Product, Design, Sales, Customer, Marketing, People, Finance, Legal & compliance, Operations, IT & security, Healthcare, Education, Other).
-- Each job: `title, company, where[], location, url, posted, first_seen, source, type, level, role, applicants, skills[], must[], nice[], years_required, salary, mode, degree, posted_approx`.
+- Each job: `title, company, where[], location, url, posted, first_seen, source, type, level, role, applicants, skills[], must[], nice[], years_required, salary, mode, degree, posted_approx, summary, tx`.
   - `skills[]` is the full list, so filters and Insights read only that. `must[]` and `nice[]` are required and preferred skills beside it; `init()` defaults them to `[]` so older data still loads.
   - `salary`: `{min, max, cur, per}` with `per` as `year` or `hour`, or null.
   - `mode`: `Remote`, `Hybrid`, `On-site` or null.
   - `type`: also `Internship`; per diem and PRN read as Part-time. `level`: any ladder name. `role`: an engineering family, a roles entry, `General` or `Other`.
   - `degree`: `{level, req}` with `level` as `associate`, `bachelor`, `master`, `phd` or `professional` (JD, MD, DO, PharmD, PsyD, DNP, DDS, DMD) and `req` as `required` or `preferred`, or null.
   - `posted_approx`: true when Workday only said "30+ days"; the app shows "30+ days ago".
+  - `summary`: the posting's own sentence about the role, picked by `extract.summary()`, at most 220 characters, or null. Adzuna's is its snippet, cut the same way.
+  - `tx`: the row's shard in `docs/text/`, `zlib.crc32(job_key) % SHARDS`, so the page never hashes. In memory the scan holds the lines as `lines`; the written rows don't.
   - A job's identity is lowercased `company|title` (`job_key()` in Python, `jobKey()` in `board.js`), because a role's URL can change between scans. `first_seen` and the tracker both use it.
 
 `docs/scan.json`: `{generated_at, jobs}`, where `jobs` counts both files. Scan now compares `generated_at` with the loaded data. `load_previous()` reads both data files; older.js may be missing (the first scan after the split).
@@ -70,7 +72,7 @@ Scripts are classic and load in order: `jobs.js`, `match.js`, `resume.js`, `boar
 - The GitHub token lives only as the Worker secret `GITHUB_TOKEN`, never in the repo or the browser. The Worker URL in `scan_url` is not a secret.
 - The Adzuna key lives only as the Actions secrets `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`, passed as env to the fetch step alone. It goes only into the request URL (`adzuna_url()`); `describe()` turns any failure into an HTTP code or an exception's name, so it can't reach the data, the logs or How it works. Never print a request URL or an exception's `url`. Tests use placeholder keys; never type or make up a real one.
 - No AI at runtime and no scraping of sites that forbid it (LinkedIn, Indeed, Glassdoor). Only public APIs, RSS and career-site JSON.
-- Don't commit generated data by hand; the workflow commits `docs/jobs.js`, `docs/older.js` and `docs/scan.json` as `github-actions[bot]`. After a local scan, restore them (`git checkout docs/jobs.js docs/scan.json`, delete `docs/older.js`) before committing.
+- Don't commit generated data by hand; the workflow commits `docs/jobs.js`, `docs/older.js`, `docs/scan.json` and `docs/text/` as `github-actions[bot]`. After a local scan, restore them (`git checkout docs/jobs.js docs/older.js docs/scan.json`, then `rm -rf docs/text`, or `git checkout docs/text && git clean -fdq docs/text` once the workflow has committed it) before committing.
 
 ## Source quirks worth knowing
 

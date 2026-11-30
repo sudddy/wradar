@@ -268,23 +268,50 @@ def days(n):
 
 
 class Main(unittest.TestCase):
-    def scan(self, prev, fail=lambda task: False, company="Acme"):
-        """One main() over a temp jobs.js, every source answering at once. -> (written data, scan.json, tasks run)."""
+    def scan(self, prev, fail=lambda task: False, company="Acme", shards=None, lines=lambda task: True):
+        """One main() over a temp jobs.js, every source answering at once. shards: {n: {key: lines}} written as the last scan's
+        docs/text. -> (written data, scan.json, tasks run); self.text holds the shard files this scan wrote."""
         tasks = []
 
         def source(task, r, cutoff, before):
             tasks.append(task)
             ok, kind = not fail(task), "Job boards" if task[0] == "feed" else "Greenhouse"
             return (dict(name=task[1], kind=kind, url=task[1], ok=ok, error="HTTP 429", seen=1, kept=1),
-                    [row(title=f"SWE {task[1]}", company=company)] * ok)
+                    [row(title=f"SWE {task[1]}", company=company, summary="Builds things.",
+                         lines={"m": [f"Ask {task[1]}."], "n": []} if lines(task) else None)] * ok)
 
         with tempfile.TemporaryDirectory() as d:
-            out = Path(d) / "jobs.js"
+            out, text = Path(d) / "jobs.js", Path(d) / "text"
             out.write_text(s.PREFIX + json.dumps(prev) + ";\n")
+            text.mkdir()
+            for n, keyed in (shards or {}).items():
+                (text / f"{n}.js").write_text(f"{s.TEXT}{n},{json.dumps(keyed)});\n")
             with mock.patch.object(f, "OUT", out), mock.patch.object(f, "run_source", source), mock.patch("builtins.print"):
                 f.main()
             self.fresh, self.older = s.read_js(out, s.PREFIX), s.read_js(Path(d) / "older.js", s.OLDER)
+            self.text = {p.name: p.read_text() for p in text.glob("*.js")}
             return s.load_previous(out), json.loads((Path(d) / "scan.json").read_text()), tasks
+
+    def test_rows_carry_tx_and_summary_and_their_lines_go_to_shards(self):
+        self.scan({})
+        j = self.fresh["jobs"][0]
+        self.assertEqual((j["tx"], j["summary"], "lines" in j), (s.shard_of(j), "Builds things.", False))
+        body = self.text[f"{j['tx']}.js"]
+        self.assertTrue(body.startswith(f"wtext({j['tx']},") and body.endswith(");\n"))
+        self.assertEqual(json.loads(body[body.index(",") + 1:body.rindex(")")])[s.job_key(j)], {"m": [f"Ask {j['title'][4:]}."], "n": []})
+
+    def test_held_over_rows_keep_their_lines_and_stale_shards_go(self):
+        held = row(source="Workday", title="Held", first_seen=days(3))
+        prev = dict(slow_fetched_at=days(0), sources=[], jobs=[held])  # days(0): this slot, so Workday is held over
+        self.scan(prev, shards={s.shard_of(held): {s.job_key(held): {"m": ["Kept."], "n": []}}, 999: {}})
+        self.assertIn('"acme|held":{"m":["Kept."],"n":[]}', self.text[f"{s.shard_of(held)}.js"])
+        self.assertNotIn("999.js", self.text)
+
+    def test_a_row_without_lines_gets_no_shard_entry(self):
+        self.scan({}, lines=lambda task: task[0] != "feed")  # board rows have lines, feed rows none
+        keys = {k for body in self.text.values() for k in json.loads(body[body.index(",") + 1:body.rindex(")")])}
+        feeds = {s.job_key(j) for j in self.fresh["jobs"] if j["title"] in {f"SWE {name}" for name in f.FEEDS}}
+        self.assertTrue(keys and feeds and not keys & feeds)
 
     def test_open_slot_runs_everything_and_writes_the_contract(self):
         data, scan, tasks = self.scan({})

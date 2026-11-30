@@ -14,8 +14,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from rules import BACKEND, FAMILIES, FIELDS, FRONTEND, LADDER, LEVELS, ROLES, SEGMENT, evaluate, load_rules
-from scan_state import (OLDER, PREFIX, failed_over, held_over, is_slow, job_key, load_previous, merge, same_job,
-                        slot_open)
+from scan_state import (OLDER, PREFIX, TEXT, failed_over, held_over, is_slow, job_key, load_previous, merge, same_job,
+                        shard_of, slot_open)
 from sources import BOARDS, FEEDS, NOW, adzuna_keys
 
 ROOT = Path(__file__).parent
@@ -26,6 +26,22 @@ FRESH_DAYS = 30  # jobs.js holds rows this new; the rest go to older.js, which t
 def write_js(path, prefix, data):
     # errors: a lone surrogate from a source can't be encoded, and must not stop the scan; it is written as "?"
     path.write_text(prefix + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", errors="replace")
+
+
+def write_shards(jobs, folder):
+    """Each row's lines into docs/text/<shard>.js, which the page loads when a job opens. Rows with none get no entry, and a
+    shard file no row uses any more is deleted, so the workflow's git add -A drops it."""
+    shards = {}
+    for j in jobs:
+        if j["lines"]:
+            shards.setdefault(shard_of(j), {})[job_key(j)] = j["lines"]
+    folder.mkdir(exist_ok=True)
+    for n, keyed in shards.items():
+        (folder / f"{n}.js").write_text(f"{TEXT}{n},{json.dumps(keyed, ensure_ascii=False, separators=(',', ':'))});\n",
+                                        errors="replace")
+    for path in folder.glob("*.js"):
+        if path.stem not in {str(n) for n in shards}:
+            path.unlink()
 
 
 def describe(e):
@@ -81,16 +97,18 @@ def main():
     jobs = sorted(merge(held_rows + failed_rows + [row for _, kept in results for row in kept], prev, NOW, cutoff,
                         own={label for label, _, _ in BOARDS.values()}), key=lambda j: j["posted"] or j["first_seen"], reverse=True)
     sources = sorted(ran + held_sources, key=lambda s: (not s["ok"], s["name"].lower()))
+    rows = [dict({k: v for k, v in j.items() if k != "lines"}, tx=shard_of(j)) for j in jobs]  # lines go to docs/text
     old = lambda j: datetime.fromisoformat(j["posted"] or j["first_seen"]) < NOW - timedelta(days=FRESH_DAYS)  # noqa: E731
     data = dict(generated_at=NOW.isoformat(), slow_fetched_at=NOW.isoformat() if run_slow else prev["slow_fetched_at"],
                 keywords=r["keywords"],  # the dashboard matches uploaded resumes with these
                 rules=dict({k: cfg[k] for k in ("max_age_days", "locations", "scan_url")}, levels=LEVELS, ladder=LADDER,
                            families=FAMILIES, roles=ROLES, segment=SEGMENT, fields=FIELDS,
                            backend=sorted(BACKEND), frontend=sorted(FRONTEND)),
-                sources=sources, jobs=[j for j in jobs if not old(j)])
+                sources=sources, jobs=[j for j in rows if not old(j)])
     OUT.parent.mkdir(exist_ok=True)
     write_js(OUT, PREFIX, data)
-    write_js(OUT.with_name("older.js"), OLDER, dict(generated_at=data["generated_at"], jobs=[j for j in jobs if old(j)]))
+    write_js(OUT.with_name("older.js"), OLDER, dict(generated_at=data["generated_at"], jobs=[j for j in rows if old(j)]))
+    write_shards(jobs, OUT.with_name("text"))
     OUT.with_name("scan.json").write_text(json.dumps(dict(generated_at=data["generated_at"], jobs=len(jobs))) + "\n")
     ok = sum(s["ok"] for s in sources)
     print(f"{len(jobs)} jobs kept from {sum(s['seen'] for s in sources)} seen; {ok}/{len(sources)} sources OK")

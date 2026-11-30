@@ -1,5 +1,7 @@
+import json
 import tempfile
 import unittest
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -20,6 +22,7 @@ class CarryOver(unittest.TestCase):
     def test_one_row_per_company_and_title_in_todays_shape(self):  # row() lacks the fields older data lacks
         [j] = self.merge([row(where=["US"]), row(company="ACME", title="swe", where=["Canada"])])
         self.assertEqual((j["where"], j["must"], j["nice"], j["salary"], j["mode"]), (["Canada", "US"], [], [], None, None))
+        self.assertEqual((j["summary"], j["lines"]), (None, None))
 
     def test_workday_date_is_min_of_previous_and_new(self):
         new = row(source="Workday", posted=days(31), posted_approx=True)
@@ -110,5 +113,20 @@ class SlowGate(unittest.TestCase):
             self.assertEqual(s.load_previous(path), {})
             path.write_text(s.PREFIX + '{"jobs": []};\n')
             self.assertEqual(s.load_previous(path), {"jobs": []})
-            path.with_name("older.js").write_text(s.OLDER + '{"generated_at": "x", "jobs": [{"title": "Old"}]};\n')
-            self.assertEqual(s.load_previous(path), {"jobs": [{"title": "Old"}]})  # older.js's rows come back
+            path.with_name("older.js").write_text(s.OLDER + '{"generated_at": "x", "jobs": [{"company": "A", "title": "Old"}]};\n')
+            self.assertEqual(s.load_previous(path), {"jobs": [{"company": "A", "title": "Old", "lines": None}]})  # older.js's rows come back
+
+
+class Shards(unittest.TestCase):
+    def test_shard_of_is_crc32_of_the_job_key(self):
+        self.assertEqual(s.shard_of(row(company="Acme ", title="SWE")), zlib.crc32(b"acme|swe") % s.SHARDS)
+
+    def test_load_previous_reads_lines_back_and_copes_with_no_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "jobs.js"
+            out.write_text(s.PREFIX + json.dumps({"jobs": [row(title="A"), row(title="B")]}) + ";\n")
+            self.assertEqual([j["lines"] for j in s.load_previous(out)["jobs"]], [None, None])
+            (Path(d) / "text").mkdir()
+            (Path(d) / "text" / "3.js").write_text('wtext(3,{"acme|a":{"m":["Go."],"n":[]}});\n')
+            (Path(d) / "text" / "4.js").write_text("wtext(4,{broken")  # a file cut short must not stop the scan
+            self.assertEqual([j["lines"] for j in s.load_previous(out)["jobs"]], [{"m": ["Go."], "n": []}, None])
