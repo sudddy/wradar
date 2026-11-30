@@ -152,7 +152,7 @@ function redrawBoard(sel, waited) {
 
 // ---- Rows ----
 const nav = Object.fromEntries(BOARDS.map(v => [v, { sel: null, pg: 0, y: 0 }]));  // each tab keeps its own place; pg, its page from 0, lasts until a reload
-let page = "jobs", rows = [], pushed = false;
+let page = "jobs", rows = [], pushed = false, drawn = null;  // drawn: the key whose job page #detail holds
 const tab = () => nav[page];
 const announce = text => { $("#live").textContent = text; };
 const postedText = j => (j.posted_approx ? "30+ days ago" : ago(j.posted));
@@ -186,7 +186,7 @@ const matchPill = j => (j.score == null ? "" : `<span class="match ${tier(j.scor
 function card(j, n, stop) {
   const s = statusOf(j), pay = payLabel(j.salary);
   const facts = [j.mode, rowPlace(j), j.level].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
-  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> <span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>${markTag(j)}${matchPill(j)}<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button></div>
+  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> <span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>${markTag(j)}${matchPill(j)}${s === "applied" ? "" : `<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button>`}</div>
     <h3 class="jt"><a class="jlink" href="${esc(hashFor(page, j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}" aria-label="${esc(rowLabel(j))}">${esc(j.title)}</a></h3>
     <p class="jfacts">${pay ? `<b>${esc(pay)}</b>` : ""}${facts}</p>
     ${j.summary ? `<p class="jsum">${esc(j.summary)}</p>` : '<p class="jsum none">This listing has no summary. Open the posting to read it.</p>'}
@@ -269,7 +269,7 @@ function renderBoard(follow = false) {
   if (!mine) renderFilters(got);
   $("#count").textContent = countText(mine ? rows.length : pool().length, got.noPay, got.noMode);
   renderList();
-  if (link) drawJob(rowOf(t.sel)); else $("#detail").innerHTML = "";
+  if (link) drawJob(rowOf(t.sel)); else { $("#detail").innerHTML = ""; drawn = null; }
 }
 
 // ---- Moving between jobs ----
@@ -324,7 +324,9 @@ function closeDetail() {
 // After a job leaves the list or comes back: the job page shows that job, the list moves its focus there.
 function moveTo(key) {
   tab().sel = key;
-  history.replaceState(null, "", key && parseHash(location.hash).key ? hashFor(page, key) : "#" + page);
+  const open = parseHash(location.hash).key;
+  if (open && !key) return closeDetail();  // the last job went: back to the list, using up the Back step its page added
+  history.replaceState(null, "", key && open ? hashFor(page, key) : "#" + page);
   route();
 }
 

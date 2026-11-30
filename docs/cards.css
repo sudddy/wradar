@@ -64,6 +64,7 @@
 .jp-head .pills { margin: 0; }
 .jp-main .card h2, .jp-side .card h2 { font-size: 17px; font-weight: 650; margin: 0 0 10px; }
 .sum { font-size: 16px; line-height: 1.55; }
+.lines, .sum, .jsum, .jp-full { overflow-wrap: anywhere; }  /* a long link or a row of underscores mustn't push the page sideways */
 .lines { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.55; }
 .jp-full { margin: 0; font-size: 14.5px; color: var(--muted); }
 .score { display: flex; align-items: center; gap: 10px; }

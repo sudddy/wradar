@@ -176,3 +176,31 @@ test("with a resume a line's skills read on or not on it, and the legend says so
   assert.match(page.$("#detail").innerHTML, /<span class="fact">Years and degree<\/span>/);  // the stub's #jp-lines is a copy; #detail is redrawn
   assert.doesNotMatch(page.$("#detail").innerHTML, /On your resume/);
 });
+
+test("Hide on a scrolled job page draws the next job at the top, and hiding the last one goes back to the list in one step", () => {
+  const page = openPage({ data: pageData({ jobs: many(3) }) }), ys = [];
+  page.context.scrollTo = (x, y) => ys.push(y);
+  page.$("#toast").hidden = true;
+  click(page, 0);
+  page.context.scrollY = 900;
+  page.run("act('hidden')");
+  assert.equal(page.hash(), `#jobs/${encodeURIComponent(keyOf(1))}`);
+  assert.equal(ys.at(-1), 0);  // the next job starts at its top; focus is on the toast's Undo
+  const one = openPage({ data: pageData({ jobs: many(1) }) }), back = [], { history } = one.context;
+  let backs = 0;
+  one.context.history = { ...history, back: () => { backs++; history.back(); } };
+  one.context.scrollTo = (x, y) => back.push(y);
+  one.context.scrollY = 300;
+  click(one, 0);
+  one.run("act('hidden')");
+  assert.equal(one.hash(), "#jobs");
+  assert.equal(back.at(-1), 300);  // the list's own spot
+  assert.equal(backs, 1);  // it used up the Back step the job page added, so the next Back leaves the list as it should
+});
+
+test("a posting link with no host doesn't break the job page", () => {
+  const page = openPage({ data: pageData({ jobs: [row(0, { url: "https:///x" })] }) });
+  open(page, keyOf(0));
+  assert.match(page.$("#detail").innerHTML, /<h1 id="dtitle"/);
+  assert.doesNotMatch(page.$("#detail").innerHTML, /Read the full posting on/);
+});

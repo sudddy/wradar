@@ -205,6 +205,7 @@ class Summary(unittest.TestCase):
         self.assertIsNone(x.fit("  "))
         self.assertEqual(x.cut("short", 240), "short")
         self.assertEqual(x.cut("word " * 80, 240), ("word " * 47).rstrip() + "…")  # the last space before character 240
+        self.assertEqual(x.cut("x" * 420, 240), "x" * 239 + "…")  # no space at all: a hard cut, still within the cap
 
     def test_headings_requirements_boilerplate_and_pay_are_never_picked(self):
         body = "\n".join(["About the role", "Minimum qualifications",

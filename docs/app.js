@@ -331,7 +331,7 @@ const VIEWS = { resume: renderResume, insights: renderInsights, sources: renderS
 function route() {
   const { view: named, key } = parseHash(location.hash);
   const view = !location.hash.slice(1) && !me ? "resume" : named, moved = view !== page;  // a first visit starts at step 1
-  const shown = $("#board").classList.contains("showing") ? nav[page].sel : null;  // the job on show, after any Previous or Next
+  const shown = $("#board").classList.contains("showing") ? drawn : null;  // the job on show, after any Previous, Next or Hide
   const opening = !!key && (moved || key !== shown), closing = !key && !moved && shown != null;  // leaving the board isn't closing
   if (moved && nav[page]) nav[page].y = shown != null ? nav[page].ly : scrollY;  // a list's own spot, not its open job's
   if (opening && nav[view]) nav[view].ly = moved ? nav[view].y : scrollY;

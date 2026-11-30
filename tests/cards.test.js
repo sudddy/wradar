@@ -170,3 +170,15 @@ test("Your best matches shows a tile and the match with its tier", () => {
   page.go("#resume");
   assert.match(page.$("#mybest").innerHTML, /<button type="button" data-i="\d+"><span class="tile" aria-hidden="true">C<\/span><span class="jtext">[^]*<\/span><span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span><\/button>/);
 });
+
+test("an applied card offers no Save icon, so one click can't turn Applied into Saved", () => {
+  const page = openPage({ data: pageData() });
+  page.run("setMark(rows[0], 'applied')");
+  assert.doesNotMatch(cardOf(page, 0), /class="jsave"/);
+  assert.match(cardOf(page, 1), /class="jsave"/);
+});
+
+test("long unbroken text wraps instead of pushing the page sideways", () => {
+  const css = read("docs/cards.css");
+  assert.match(css, /\.lines, \.sum, \.jsum, \.jp-full \{ overflow-wrap: anywhere; \}/);
+});

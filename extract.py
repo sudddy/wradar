@@ -130,7 +130,10 @@ ABOUT = re.compile(r"^(?!(?:This|It|That|There|Here) )(?:The |Our )?(?:[A-Z][\w&
 
 def cut(s, cap):
     """s, or its words up to the last space before character cap, ending in …"""
-    return s if len(s) <= cap else s[:s.rfind(" ", 0, cap - 1)].rstrip(",;:") + "…"
+    if len(s) <= cap:
+        return s
+    space = s.rfind(" ", 0, cap - 1)
+    return s[:space if space > 0 else cap - 1].rstrip(",;:") + "…"  # no space at all (a long link): a hard cut
 
 
 def fit(s, cap=SUMMARY_MAX):

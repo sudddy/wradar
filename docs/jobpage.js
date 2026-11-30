@@ -107,7 +107,7 @@ function linesInner(j) {
 }
 
 function readFull(j) {
-  const host = isLink(j.url) && j.url.match(/^https?:\/\/([^/?#:]+)/i)[1].replace(/^www\./i, "");
+  const host = isLink(j.url) && j.url.match(/^https?:\/\/([^/?#:]+)/i)?.[1].replace(/^www\./i, "");  // "https:///x" has none
   return host ? `<p class="jp-full">Read the full posting on ${postingLink(j, `${esc(host)}<span class="sr"> (opens in a new tab)</span>`)}</p>` : "";
 }
 
@@ -165,5 +165,6 @@ function jobPage(j) {
 // The job page goes into #detail, and its shard is asked for if it isn't in yet.
 function drawJob(j) {
   $("#detail").innerHTML = jobPage(j);
+  drawn = j?.key ?? null;
   if (j && textOf(j) === "loading") loadText(j, refreshText);
 }
