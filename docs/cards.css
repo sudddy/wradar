@@ -10,7 +10,7 @@
 .jtop .jco b { color: var(--ink); font-weight: 600; }
 .jtop .jwhen { margin-left: 4px; }
 .jtop .tag { margin-left: 0; }
-.jtop .match, .mrow .match, .best .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
+.jtop .match, .mrow .match, .best .match, .score .match { width: auto; height: auto; padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: baseline; font-size: 12.5px; font-weight: 600; }
 .jtop .match b, .mrow .match b, .best .match b { font-size: 15px; font-weight: 700; }
 .jsave { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .jsave:hover { background: var(--soft); color: var(--ink); }
