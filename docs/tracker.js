@@ -39,6 +39,8 @@ const clickedOn = j => (Object.hasOwn(clicks, j.key) ? clicks[j.key] : null);  /
 // A job shows one mark, the strongest: Applied, Saved or Hidden, else Clicked, which the detail dates and a row has no room to.
 const markText = (j, dated) => statusText(j) || (clickedOn(j) ? `Clicked${dated ? " " + shortDate(clickedOn(j)) : ""}` : "");
 const markTag = (j, dated) => (markText(j) ? `<span class="tag ${statusOf(j) || "clicked"}">${esc(markText(j, dated))}</span>` : "");
+// Applications dates every mark: "Applied Nov 26", "Saved Nov 27", "Hidden Nov 25". Elsewhere Saved and Hidden stay undated.
+const datedTag = j => { const e = tracker[j.key]; return `<span class="tag ${e.s}">${esc(`${e.s[0].toUpperCase()}${e.s.slice(1)} ${shortDate(e.at)}`)}</span>`; };
 
 // Read again before every change, so a mark here never wipes one made in another tab.
 const loadTracker = () => { tracker = store.get("wradar-tracker") || tracker; };

@@ -119,6 +119,68 @@ def split_sections(body):
     return out
 
 
+SUMMARY_MAX, LINE_MAX = 220, 240  # characters: a card's summary, one requirement line
+SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+ROLE_H = re.compile(r"(?:about )?(?:the|this|your) (?:role|opportunity|position|job|impact)|role (?:overview|summary)"
+                    r"|(?:position|job) (?:summary|overview)|your impact|what you'll do")
+ROLE_LEAD = re.compile(r"^As (?:a|an|the)\b|\byou(?: will|'ll)\b|\bwe(?:'re| are) (?:looking for|seeking|hiring)\b|\b(?:seeking|looking for) an?\b", re.I)
+MISSION = re.compile(r"\bour mission\b|\bwe exist\b|^At [A-Z][\w&.' -]*,")  # the company's; "Their mission is…" is the role's (Zocdoc)
+ABOUT = re.compile(r"^(?!(?:This|It|That|There|Here) )(?:The |Our )?(?:[A-Z][\w&.'()-]*\s?){1,6} (?:is|are) (?:a|an|the|how)\b")  # "Stripe is a…"
+
+
+def cut(s, cap):
+    """s, or its words up to the last space before character cap, ending in …"""
+    if len(s) <= cap:
+        return s
+    space = s.rfind(" ", 0, cap - 1)
+    return s[:space if space > 0 else cap - 1].rstrip(",;:") + "…"  # no space at all (a long link): a hard cut
+
+
+def fit(s, cap=SUMMARY_MAX):
+    """Whole sentences while they fit in cap; a first sentence too long is cut at a word. None for blank text."""
+    first, *rest = SENTENCE.split(" ".join((s or "").split())) or [""]
+    if len(first) > cap:
+        return cut(first, cap)
+    for sentence in rest:
+        if len(first) + 1 + len(sentence) > cap:
+            break
+        first += " " + sentence
+    return first or None
+
+
+def summary(body, title, sec):
+    """The posting's own sentence about the role. Candidates are long lines outside the requirement sections that aren't
+    headings, boilerplate or pay; the title's words, "As a…" or "you will", and a role heading above count for a line, the
+    company's mission or a line about the company ("Acme is a…") against it, all read in the part a card would show.
+    Ties go to the first. None with no candidates. Tuned on five captured postings and six live Greenhouse boards (Nov 30)."""
+    other, segs = set(sec["other"]), [t.strip().lower() for t in re.split(r"[,|/()–—]|\s-\s", title) if len(t.strip()) >= 4]
+    names = [re.compile(rf"(?<!\w){re.escape(t)}(?!\w)") for t in segs + [title.lower()]]
+    best, top, under = None, None, False
+    for line in body.split("\n"):
+        kind, rest = heading(line)
+        if kind and not rest:
+            under = bool(ROLE_H.match(norm(line)))  # "Your Impact on Our Mission" (Zocdoc)
+            continue
+        if line not in other or len(line) < 60 or kind or END.search(line) or salary(line, ["US"]):
+            continue
+        shown = fit(line)
+        score = (3 * any(n.search(shown.lower()) for n in names) + 2 * bool(ROLE_LEAD.search(shown)) + under
+                 - 2 * bool(MISSION.search(shown)) - bool(ABOUT.search(shown)))
+        if top is None or score > top:
+            best, top = shown, score
+    return best
+
+
+def req_lines(sec):
+    """The asks as the posting words them: up to 8 must lines, then 5 soft and nice ones, without headings ("What We Look
+    For"), sub-headings ("…if you have…", "Requirements:") or scraps under 15 characters. None when there are none."""
+    def keep(lines, most):
+        return [cut(line, LINE_MAX) for line in lines
+                if len(line) >= 15 and not line.endswith((":", "…")) and not heading(line)[0]][:most]
+    must, nice = keep(sec["must"], 8), keep(sec["soft"] + sec["nice"], 5)
+    return dict(m=must, n=nice) if must or nice else None
+
+
 def tier_skills(names, title, sec, kw):
     """Each skill -> must (named in title or must section), nice, or left as plain mention."""
     must_t, nice_t = "\n".join(sec["must"]), "\n".join(sec["nice"] + sec["soft"])

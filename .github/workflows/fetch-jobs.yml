@@ -33,6 +33,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/jobs.js docs/older.js docs/scan.json
+          git add -A docs/text            # -A: a shard no row uses any more is deleted
           git diff --cached --quiet && exit 0
           git commit -m "Refresh job data"
           git pull --rebase --autostash

@@ -17,7 +17,7 @@ test("the page loads on the stub", () => {
 test("a click on the list opens the job it shows, whatever order jobs.js holds", () => {
   const page = openPage({ data: pageData({ jobs: [row(3), row(2), row(1), row(0)] }) });  // the list shows the newest first
   page.$("#list").fire("click", { target: { closest: () => ({ dataset: { n: "0" } }) } });
-  assert.match(page.$("#detail").innerHTML, /<h2 id="dtitle" tabindex="-1">Backend Engineer 0<\/h2>/);
+  assert.match(page.$("#detail").innerHTML, /<h1 id="dtitle" tabindex="-1">Backend Engineer 0<\/h1>/);
 });
 
 test("a first visit with no resume opens on step 1, the welcome, with a way to browse anyway", () => {
@@ -53,13 +53,15 @@ test("without a resume the jobs list asks for one, and the detail lists skills u
   const page = openPage();
   assert.equal(page.$("#nores").hidden, false);
   assert.equal(page.$("#boardtitle").textContent, "All jobs");
-  assert.match(page.$("#detail").innerHTML, /<h4>Must-haves<\/h4><ul class="reqs"><li>Go<\/li>/);
+  page.go(board.hashFor("jobs", page.run("rows[0].key")));
+  assert.match(page.$("#detail").innerHTML, /<h3>Must-haves<\/h3><ul class="reqs"><li>Go<\/li>/);
   assert.match(page.$("#detail").innerHTML, /How well do you fit\?/);
 });
 
 test("with a resume the detail marks each required skill as on or not on it", () => {
   const page = withResume(openPage());
   assert.equal(page.$("#nores").hidden, true);
+  page.go(board.hashFor("jobs", page.run("rows[0].key")));
   assert.match(page.$("#detail").innerHTML, /<li class="(have|miss)">Go<span class="sr">, (on|not on) your resume<\/span><\/li>/);
   assert.doesNotMatch(page.$("#detail").innerHTML, /you lack|you're missing/i);
 });
@@ -110,7 +112,7 @@ test("the Hide toast closes 8 seconds after a mouse or touch Hide, and focus ret
   assert.equal(page.$("#toast").hidden, false);
   t.mock.timers.tick(1);
   assert.equal(page.$("#toast").hidden, true);
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
 });
 
 test("a pointer on the toast holds it, and leaving starts the 8 seconds again", t => {
@@ -170,13 +172,20 @@ test("Undo on another page puts the job back and leaves that page where it was",
   }
 });
 
-test("Undo on the same page selects the job again", () => {
+test("Undo on the same page selects the job again: its page if it was open, else its card", () => {
   const page = openPage();
   const key = page.run("rows[0].key");
   page.run("hideJob(rows[0])");
   undoButton(page).onclick();
   assert.equal(page.run("nav.jobs.sel"), key);
+  assert.equal(page.hash(), "#jobs");
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
+  page.go(board.hashFor("jobs", key));
+  page.run("hideJob(rows[0])");  // Hide on its page shows the next job's page
+  assert.equal(page.hash(), board.hashFor("jobs", page.run("rows[0].key")));
+  undoButton(page).onclick();
   assert.equal(page.hash(), board.hashFor("jobs", key));
+  assert.equal(page.doc.activeElement, page.$("#dtitle"));
 });
 
 test("a mark in one tab keeps the marks another tab made", () => {
@@ -246,9 +255,9 @@ test("on a phone a row opens even when its key is already in the hash, and Back 
 
 test("on a phone arrow keys move focus with the highlight, and Next in the detail keeps it on the title", () => {
   const page = openPage({ wide: false });
-  for (let n = 0; n < 2; n++) page.$("#list").fire("keydown", { key: "ArrowDown", target: { closest: () => true } });
+  page.$("#list").fire("keydown", { key: "ArrowDown", target: { closest: () => true } });  // from the first card, the Tab stop
   assert.equal(page.run("nav.jobs.sel"), page.run("rows[1].key"));
-  assert.equal(page.doc.activeElement, page.$("#list .jitem[aria-current=true]"));
+  assert.equal(page.doc.activeElement, page.$("#list .jlink[aria-current=true]"));
   page.run("openRow(rows[1])");
   page.run("act('next')");
   assert.equal(page.run("nav.jobs.sel"), page.run("rows[2].key"));
@@ -384,7 +393,7 @@ test("a link to a job not in jobs.js waits for older.js before it says the job i
   const found = openPage({ at: board.hashFor("jobs", key), older: "wait" });
   assert.match(found.$("#detail").innerHTML, /Loading this job…/);
   found.older(older(row(50)));
-  assert.match(found.$("#detail").innerHTML, /<h2 id="dtitle" tabindex="-1">Backend Engineer 50<\/h2>/);
+  assert.match(found.$("#detail").innerHTML, /<h1 id="dtitle" tabindex="-1">Backend Engineer 50<\/h1>/);
   const gone = openPage({ at: board.hashFor("jobs", "nobody|nothing"), older: "wait" });
   gone.older(null);  // no older.js at all, as with data from before it
   assert.match(gone.$("#detail").innerHTML, /This job is no longer listed\./);
@@ -406,9 +415,9 @@ test("focus in the detail or the list stays there when older.js redraws the boar
   inDetail.older(older(row(50)));
   assert.equal(inDetail.doc.activeElement, inDetail.$("#dtitle"));
   const inList = openPage({ older: "wait" });
-  inList.doc.activeElement = inList.$("#list").querySelector(".jitem");
+  inList.doc.activeElement = inList.$("#list").querySelector(".jlink");
   inList.older(older(row(50)));
-  assert.equal(inList.doc.activeElement, inList.$("#list .jitem[aria-current=true]"));
+  assert.equal(inList.doc.activeElement, inList.$("#list .jlink[aria-current=true]"));
 });
 
 test("an Applications row waits for older.js before it says No longer listed", () => {

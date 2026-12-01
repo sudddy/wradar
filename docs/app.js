@@ -13,8 +13,6 @@ const store = {  // per-browser memory; the app works the same without it
   get: k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const wide = () => matchMedia("(min-width: 821px)").matches;
-const roomy = () => matchMedia("(min-width: 1024px)").matches;  // every quick filter fits on one line
 const LADDER = D?.rules?.ladder || ["Junior", "Mid", "Senior", "Staff+"];  // data from before the ladder has these four
 const DAYS = [2, 3, 7, FRESH_DAYS];  // the Posted choices; Over 30 days ago is #older
 const TYPES = ["Full-time", "Contract", "Part-time", "Internship"];  // the Job type chips after Any, which also holds Not specified
@@ -30,10 +28,7 @@ let me = null;  // wresume.STORED_KEYS only: derived facts, never the resume tex
 let stats = null, pasting = false, status = "", reads = 0, justRead = false;  // justRead: Your resume then points on to the matches
 
 // ---- Resume reading and matching ----
-const rxEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const SKILLS = Object.entries(D?.keywords || {}).map(([name, aliases]) => [name, aliases.map(a => a.startsWith("re:")
-  ? new RegExp(a.slice(3))
-  : new RegExp("(?<![A-Za-z0-9])" + rxEscape(a.replace(/^=/, "")) + "(?![A-Za-z0-9+#])", a.startsWith("=") ? "" : "i"))]);
+const SKILLS = compileSkills(D?.keywords || {});  // lines.js
 const ALL_SKILLS = SKILLS.map(([n]) => n);
 const findSkill = v => ALL_SKILLS.find(x => x.toLowerCase() === v.trim().toLowerCase());
 const CDN = "https://cdnjs.cloudflare.com/ajax/libs/";
@@ -164,8 +159,8 @@ function renderSteps() {
 const press = (group, v) => $(group).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
 
 function activeFilters() {
-  const more = ["src", "pay"].filter(k => state[k]).length + (state.min && me ? 1 : 0) + (state.techs.length ? 1 : 0);
-  return more + (roomy() ? 0 : ["where", "role", "level", "work"].filter(k => state[k]).length);
+  return ["type", "where", "role", "level", "work", "pay", "src"].filter(k => state[k]).length + (state.days < FRESH_DAYS ? 1 : 0)
+    + (state.min && me ? 1 : 0) + (state.techs.length ? 1 : 0);  // all of them sit behind Filters below 1000 px
 }
 
 function renderTechs(loose) {
@@ -197,7 +192,6 @@ function renderFilters({ loose, typed }) {
 }
 
 function showMore(on) {
-  $("#fmore").hidden = !on;
   $("#filters").classList.toggle("open", on);
   $("#filtersbtn").setAttribute("aria-expanded", on);
 }
@@ -286,8 +280,7 @@ function renderSide() {
   $("#mygapsnote").textContent = `What jobs${f ? ` in ${f}` : ""} ask for most that your resume doesn't list.`;
   $("#mygaps").innerHTML = bars(gaps(inField(D.jobs, f)).slice(0, 10));
   const best = topN(D.jobs.filter(j => !["applied", "hidden"].includes(statusOf(j))), 6, byMatch);
-  $("#mybest").innerHTML = best.map(j => `<li><button type="button" data-i="${j.i}">${matchNum(j)}
-      <span class="jtext"><span class="jtitle">${esc(j.title)}</span><span class="jco">${esc(j.company)}, ${esc(j.where.join(" / "))}</span></span></button>${adzuna(j)}</li>`).join("")
+  $("#mybest").innerHTML = best.map(j => `<li><button type="button" data-i="${j.i}">${tile(j)}<span class="jtext"><span class="jtitle">${esc(j.title)}</span><span class="jco">${esc(j.company)}, ${esc(j.where.join(" / "))}</span></span>${matchPill(j)}</button>${adzuna(j)}</li>`).join("")
     || '<li class="na">No jobs to show yet.</li>';
 }
 
@@ -338,22 +331,24 @@ const VIEWS = { resume: renderResume, insights: renderInsights, sources: renderS
 function route() {
   const { view: named, key } = parseHash(location.hash);
   const view = !location.hash.slice(1) && !me ? "resume" : named, moved = view !== page;  // a first visit starts at step 1
-  const closing = !key && $("#board").classList.contains("showing");
-  if (moved && nav[page]) nav[page].y = scrollY;
+  const shown = $("#board").classList.contains("showing") ? drawn : null;  // the job on show, after any Previous, Next or Hide
+  const opening = !!key && (moved || key !== shown), closing = !key && !moved && shown != null;  // leaving the board isn't closing
+  if (moved && nav[page]) nav[page].y = shown != null ? nav[page].ly : scrollY;  // a list's own spot, not its open job's
+  if (opening && nav[view]) nav[view].ly = moved ? nav[view].y : scrollY;
   if (moved && page === "resume") justRead = false;
   page = view;
   if (key) tab().sel = key;
   else pushed = false;
   $("#view-jobs").hidden = !BOARDS.includes(view);
   Object.keys(VIEWS).forEach(x => { $("#view-" + x).hidden = x !== view; });
-  $("#board").classList.toggle("showing", !!key);  // on a phone the hash owns the detail, so system Back closes it
-  const covered = !!key && !wide();  // the phone detail covers the page, so what's behind it leaves the tab order
-  document.querySelectorAll(".top, .foot, .boardhead, #nores, #filters, #olderwarn, .results").forEach(el => { el.inert = covered; });
+  $("#board").classList.toggle("showing", !!key);  // the hash owns the job page, so system Back closes it
+  $("#view-jobs").classList.toggle("jobopen", !!key);  // cards.css hides the list page around it
   if (VIEWS[view]) { renderCounts(); VIEWS[view](); } else renderBoard();  // the board renders its own counts
-  if (moved) window.scrollTo(0, nav[view]?.y || 0);
-  if (key) $("#list .jitem[aria-current=true]")?.scrollIntoView({ block: "nearest" });
-  if (key && !wide()) { $("#detail").scrollTop = 0; $("#dtitle")?.focus({ preventScroll: true }); }
-  if (closing) focusBoard();
+  if (opening) window.scrollTo(0, 0);
+  else if (closing) window.scrollTo(0, nav[view].ly || 0);
+  else if (moved) window.scrollTo(0, nav[view]?.y || 0);
+  if (opening) $("#dtitle")?.focus({ preventScroll: true });
+  if (closing) { $("#list .jlink[aria-current=true]")?.scrollIntoView({ block: "nearest" }); focusBoard(); }
 }
 function refresh() { scoreJobs(); route(); }
 
@@ -419,19 +414,24 @@ function init() {
   $("#techq").addEventListener("change", addTech);
   $("#techq").addEventListener("keydown", e => { if (e.key === "Enter") addTech(); });
   $("#reset").addEventListener("click", () => { Object.assign(state, DEFAULTS, { techs: [], sort: state.sort, hideApplied: state.hideApplied, autoRole: state.autoRole }); sync(); changed(); });
-  $("#filtersbtn").addEventListener("click", () => showMore($("#fmore").hidden));
-  document.addEventListener("click", e => { if (!$("#fmore").hidden && !e.composedPath().includes($("#filters"))) showMore(false); });
+  const sheetOpen = () => $("#filters").classList.contains("open");  // the sheet below 1000 px; a column, always shown, above
+  $("#filtersbtn").addEventListener("click", () => showMore(!sheetOpen()));
+  document.addEventListener("click", e => { if (sheetOpen() && !e.composedPath().includes($("#filters"))) showMore(false); });
   $("#pager").addEventListener("click", e => { const b = e.target.closest("button[data-pg]"); if (b && +b.dataset.pg !== tab().pg) turnPage(+b.dataset.pg); });
-  $("#list").addEventListener("click", e => { const b = e.target.closest(".jitem"); if (b) clickRow(rows[+b.dataset.n]); });  // Enter on a row is a click too
+  $("#list").addEventListener("click", e => {  // Enter on a title is a click too
+    const link = e.target.closest(".jlink"), save = !link && e.target.closest(".jsave"), show = !link && !save && e.target.closest(".mshow");
+    if (link) { e.preventDefault(); clickRow(rows[+link.dataset.n]); } else if (save) setMark(rows[+save.dataset.n], "saved");
+    else if (show) hideJob(rows[+show.dataset.n]);  // on a hidden job, Hide shows it again with the mark it had
+  });
   $("#list").addEventListener("keydown", e => {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (d && e.target.closest(".jitem")) { e.preventDefault(); step(d); }
+    if (d && e.target.closest(".jlink")) { e.preventDefault(); step(d); }
   });
   $("#detail").addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) act(b.dataset.do); });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    if (!$("#fmore").hidden) { showMore(false); $("#filtersbtn").focus(); }
-    else if (!closeToast() && parseHash(location.hash).key && !wide()) closeDetail();
+    if (sheetOpen()) { showMore(false); $("#filtersbtn").focus(); }
+    else if (!closeToast() && parseHash(location.hash).key) closeDetail();
   });
 
   $("#file").addEventListener("change", e => { onFile(e.target.files[0]); e.target.value = ""; });
@@ -462,7 +462,6 @@ function init() {
   });
 
   window.addEventListener("hashchange", route);
-  matchMedia("(min-width: 821px)").addEventListener?.("change", route);  // a phone turned sideways may stop covering the list with the detail
   window.addEventListener("storage", e => {  // a mark made in another tab; Your resume isn't redrawn, so text being typed there stays
     if (e.key === "wradar-tracker") { loadTracker(); BOARDS.includes(page) ? route() : renderCounts(); }
     if (e.key === "wradar-clicked") { loadClicks(); if (BOARDS.includes(page)) redrawBoard(); }  // focus stays where it was

@@ -15,11 +15,8 @@ const { rules } = sandbox.window.JOB_DATA;
 // keywords.json itself, so a keyword edit fails here at once instead of after the scan that would publish it.
 const keywords = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, "../keywords.json"), "utf8"))).filter(([k]) => !k.startsWith("_")));
 
-// Same compile as SKILLS in docs/app.js; a pattern JavaScript can't read throws here and fails every test.
-const rxEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const SKILLS = Object.entries(keywords).map(([name, aliases]) => [name, aliases.map(a => a.startsWith("re:")
-  ? new RegExp(a.slice(3))
-  : new RegExp("(?<![A-Za-z0-9])" + rxEscape(a.replace(/^=/, "")) + "(?![A-Za-z0-9+#])", a.startsWith("=") ? "" : "i"))]);
+// The page's own compile (docs/lines.js); a pattern JavaScript can't read throws here and fails every test.
+const SKILLS = require("../docs/lines.js").compileSkills(keywords);
 
 const NOW = new Date(2026, 10, 2);
 const read = text => parseResume(text, SKILLS, rules, NOW);

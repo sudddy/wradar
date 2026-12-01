@@ -4,13 +4,15 @@ A job is lowercased company|title, because a role's URL can change from one scan
 """
 import json
 import re
+import zlib
 from datetime import datetime
 
 PREFIX, OLDER = "window.JOB_DATA = ", "window.JOB_OLDER = "  # docs/jobs.js, docs/older.js
+TEXT, SHARDS = "wtext(", 128  # docs/text/<n>.js: wtext(n, {key: {"m": [...], "n": [...]}}), the lines of the rows in shard n
 # Strict or unpublished limits (Adzuna's free key), or a detail call per job.
 SLOW = {"remotive", "workable", "workday", "smartrecruiters", "jobicy", "adzuna"}
 SLOT_SECONDS = 6 * 3600
-NEWER = dict(must=[], nice=[], salary=None, mode=None, degree=None, posted_approx=False)  # fields a row from older data lacks
+NEWER = dict(must=[], nice=[], salary=None, mode=None, degree=None, posted_approx=False, summary=None, lines=None)  # fields a row from older data lacks
 LEGAL = {"inc", "llc", "ltd", "limited", "corp", "corporation", "co", "gmbh", "ag", "ab", "plc", "sa", "bv", "srl", "pty", "oy"}
 SHORT = {"sr": "senior", "jr": "junior"}  # as the level rules read them
 
@@ -22,14 +24,33 @@ def read_js(path, prefix):
         return {}
 
 
+def read_shards(folder):
+    """docs/text -> {job key: lines}. A missing folder or a file cut short gives nothing for that part."""
+    out = {}
+    for path in sorted(folder.glob("*.js")) if folder.is_dir() else []:
+        body = path.read_text()
+        try:
+            out.update(json.loads(body[body.index(",") + 1:body.rindex(")")]))
+        except ValueError:
+            continue
+    return out
+
+
 def load_previous(path):
-    """The last scan: jobs.js, with the rows of older.js beside it added back (data written before it existed has none)."""
+    """The last scan: jobs.js, with the rows of older.js beside it added back (data written before it existed has none),
+    each with its lines from docs/text, so a held-over or failed source keeps them."""
     prev, older = read_js(path, PREFIX), read_js(path.with_name("older.js"), OLDER).get("jobs", [])
-    return dict(prev, jobs=prev.get("jobs", []) + older) if older else prev
+    jobs, lines = prev.get("jobs", []) + older, read_shards(path.with_name("text"))
+    return dict(prev, jobs=[dict(j, lines=lines.get(job_key(j))) for j in jobs]) if jobs else prev
 
 
 def job_key(j):
     return f"{j['company'].strip()}|{j['title'].strip()}".lower()  # evaluate() strips both
+
+
+def shard_of(j):
+    """The docs/text file a job's lines live in. The page reads it from the row's tx, so SHARDS can change freely."""
+    return zlib.crc32(job_key(j).encode(errors="replace")) % SHARDS  # a lone surrogate is written as "?", as here
 
 
 def same_job(j):
