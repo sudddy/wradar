@@ -166,7 +166,7 @@ function activeFilters() {
 function renderTechs(loose) {
   const counts = {};
   knownOnly(loose, state.pay, state.work).kept.forEach(j => j.skills.forEach(k => counts[k] = (counts[k] || 0) + 1));
-  const shown = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 18);
+  const shown = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 4);
   state.techs.forEach(t => shown.includes(t) || shown.unshift(t));
   $("#techs").innerHTML = shown.map(k => `<button type="button" class="tchip" data-k="${esc(k)}" aria-pressed="${state.techs.includes(k)}">${esc(k)}<span>${(counts[k] || 0).toLocaleString()}</span></button>`).join("");
 }

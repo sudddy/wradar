@@ -213,7 +213,7 @@ test("opening a row marks it Clicked: a tag in the row, and the date at the top 
     assert.match(rowHtml(page, 3), /<\/span><\/span><span class="tag clicked">Clicked<\/span>/);  // after the company and age
     assert.match(rowHtml(page, 3), /aria-label="[^"]*, Clicked"/);
     assert.doesNotMatch(rowHtml(page, 4), /Clicked/);
-    assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co3</b> [^<]*</span><span class="tag clicked">Clicked ${day}</span></p>`));
+    assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co3</b> <span class="jwhen[^"]*">(<span class="sr">New, </span>)?[^<]*</span></span><span class="tag clicked">Clicked ${day}</span></p>`));
   }
 });
 
@@ -241,7 +241,7 @@ test("Saved, Applied or Hidden shows instead of Clicked, in the row and the deta
   open(page, 0);
   page.run("setMark(rows[0], 'saved')");
   assert.match(rowHtml(page, 0), /<span class="tag saved">Saved<\/span>/);
-  assert.match(page.$("#detail").innerHTML, /<span><b>Co0<\/b> [^<]*<\/span><span class="tag saved">Saved<\/span>/);
+  assert.match(page.$("#detail").innerHTML, /<span><b>Co0<\/b> <span class="jwhen[^"]*">(<span class="sr">New, <\/span>)?[^<]*<\/span><\/span><span class="tag saved">Saved<\/span>/);
   assert.doesNotMatch(rowHtml(page, 0) + page.$("#detail").innerHTML, /Clicked/);
   page.run("setMark(rows[0], 'applied')");
   assert.match(rowHtml(page, 0), /<span class="tag applied">Applied [A-Z][a-z]{2} \d{1,2}<\/span>/);
@@ -306,7 +306,7 @@ test("an Adzuna job carries the word Adzuna, linked to its site for the job's co
   assert.ok(rowHtml(page, 2).includes(badge("com")));
   assert.doesNotMatch(rowHtml(page, 3), /adz/i);
   page.go(board.hashFor("jobs", page.run("rows[1].key")));
-  assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co1</b> [^<]*</span>${badge("ca")}${label.replace(/[()]/g, "\\$&")}</p>`));
+  assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co1</b> <span class="jwhen[^"]*">(<span class="sr">New, </span>)?[^<]*</span></span>${badge("ca")}${label.replace(/[()]/g, "\\$&")}</p>`));
   assert.match(page.$("#detail").innerHTML, /<span class="onwide">Apply on Adzuna<\/span>/);  // its link is an Adzuna redirect
   assert.doesNotMatch(page.$("#detail").innerHTML, /Apply on company site/);
   assert.match(page.$("#detail").innerHTML, /<span class="badge"><b>Adzuna<\/b><span>Job board<\/span><\/span>/);  // text: the badge above is the link

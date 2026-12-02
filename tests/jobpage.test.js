@@ -157,6 +157,7 @@ test("an older job's page carries the older notice and a way back to the older j
   const page = openPage({ data: pageData() });
   page.go(`#older/${encodeURIComponent(keyOf(40))}`);
   assert.match(page.$("#detail").innerHTML, /Posted 41 days ago\. Check the job is still open before you spend time on it\./);
+  assert.match(page.$("#detail").innerHTML, /<dt>Posted<\/dt><dd>[A-Z][a-z]{2}\s\d{1,2}, (\d{4}, )?\d{1,2}:\d\d\s[AP]M \(41 days ago\)<\/dd>/);
   assert.match(page.$("#detail").innerHTML, /Back to older jobs/);
 });
 
