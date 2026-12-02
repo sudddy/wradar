@@ -13,7 +13,7 @@ const src = (name, kind) => ({ name, kind, url: name, ok: true, seen: 1, kept: 1
 test("a card shows the tile, company, age, match and tier, linked title, facts, summary and source badge", () => {
   const page = withResume(openPage({ data: pageData({ jobs: [row(0, { summary: "Builds the payments ledger." })] }) }));
   const html = cardOf(page, 0);
-  assert.match(html, /^ class="jcard"><div class="jtop"><span class="tile" aria-hidden="true">C<\/span><span class="jco"><b>Co0<\/b> <span class="jwhen fresh">New<\/span><\/span>/);
+  assert.match(html, /^ class="jcard"><div class="jtop"><span class="tile" aria-hidden="true">C<\/span><span class="jco"><b>Co0<\/b> <span class="jwhen fresh"><span class="sr">New, <\/span>Posted yesterday, \d{1,2}:\d\d\s[AP]M<\/span><\/span>/);
   assert.match(html, /<span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span>/);
   assert.match(html, /<h3 class="jt"><a class="jlink" href="#jobs\/co0%7Cbackend%20engineer%200" data-n="0" aria-current="false" tabindex="0" aria-label="Backend Engineer 0 at Co0, match \d+[^"]*">Backend Engineer 0<\/a><\/h3>/);
   assert.match(html, /<p class="jfacts"><b>\$100k–150k<\/b><span>Remote<\/span><span>US<\/span><span>Mid<\/span><\/p>/);
@@ -134,7 +134,7 @@ test("an Applications row shows the dated mark, the title linked to its job page
   const page = withResume(openPage(tracked({ [keyOf(0)]: snap(0, "applied", "2026-11-26T15:00:00Z"), [keyOf(1)]: snap(1, "saved", "2026-11-27T15:00:00Z") })));
   page.go("#mine");
   const first = cardOf(page, 0);
-  assert.match(first, /^ class="mrow"><span class="tag applied">Applied Nov 26<\/span><div class="mwhat"><a class="jlink" href="#mine\/co0%7Cbackend%20engineer%200" data-n="\d+" aria-current="(true|false)" tabindex="(0|-1)">Backend Engineer 0<\/a><p>Co0, US, \$100k–150k, posted yesterday<\/p><\/div><span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span><\/li>/);
+  assert.match(first, /^ class="mrow"><span class="tag applied">Applied Nov 26<\/span><div class="mwhat"><a class="jlink" href="#mine\/co0%7Cbackend%20engineer%200" data-n="\d+" aria-current="(true|false)" tabindex="(0|-1)">Backend Engineer 0<\/a><p>Co0, US, \$100k–150k, posted yesterday, \d{1,2}:\d\d\s[AP]M<\/p><\/div><span class="match (hot|warm|cool)"><b>\d+<\/b> (Hot|Warm|Cool)<\/span><\/li>/);
   assert.match(cardOf(page, 1), /<span class="tag saved">Saved Nov 27<\/span>/);
 });
 

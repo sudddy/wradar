@@ -427,7 +427,7 @@ test("an Applications row waits for older.js before it says No longer listed", (
   assert.match(page.$("#list").innerHTML, /Backend Engineer 50/);
   assert.doesNotMatch(page.$("#list").innerHTML + page.$("#detail").innerHTML, /No longer listed|may be closed/);
   page.older(older(row(50)));
-  assert.match(page.$("#list").innerHTML, /51 days ago/);
+  assert.match(page.$("#list").innerHTML, /posted [A-Z][a-z]{2}\s\d{1,2}, (\d{4}, )?\d{1,2}:\d\d\s[AP]M/);
   const gone = openPage({ storage: storage(), at: "#mine", older: "wait" });
   gone.older(older());
   assert.match(gone.$("#list").innerHTML, /No longer listed/);

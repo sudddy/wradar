@@ -13,6 +13,19 @@ const isNew = j => within(j, 2);  // posted in the last 2 days, as Posted reads 
 const jobKey = j => `${j.company}|${j.title}`.toLowerCase();
 const splitAge = (jobs, now = Date.now()) => ({ older: jobs.filter(j => isOlder(j, now)), fresh: jobs.filter(j => !isOlder(j, now)) });
 
+// When a job was posted, in the viewer's own time zone: "today, 9:14 AM", "Oct 24, 11:21 PM". The day alone where the source gives no time:
+// Workday says "Posted 3 days ago", so its time is the scan's; Amazon Jobs and Workable give a date, at midnight UTC, read in UTC so it doesn't shift.
+const MIDNIGHT_UTC = /T00:00:00(?:\.0+)?(?:Z|\+00:00)$/;
+const calendarDay = (t, timeZone) => Date.parse(new Date(t).toLocaleDateString("en-CA", { timeZone }));  // YYYY-MM-DD, as that day's midnight UTC
+function postedOn(j, now = Date.now()) {
+  if (j.posted_approx) return "30+ days ago";
+  const iso = j.posted || j.first_seen, zone = MIDNIGHT_UTC.test(iso) ? "UTC" : undefined;
+  const day = calendarDay(iso, zone), days = Math.round((calendarDay(now) - day) / DAY);
+  const date = days <= 0 ? "today" : days === 1 ? "yesterday" : new Date(iso).toLocaleDateString("en-US",
+    { month: "short", day: "numeric", timeZone: zone, year: new Date(day).getUTCFullYear() === new Date(calendarDay(now)).getUTCFullYear() ? undefined : "numeric" }).replace(" ", "\u00a0");  // "Nov 18" never splits
+  return zone || j.source === "Workday" ? date : `${date}, ${new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+}
+
 const annualPay = s => {
   if (!s) return null;
   const x = s.per === "hour" ? WORK_HOURS_A_YEAR : 1;
@@ -95,7 +108,7 @@ function pageList(cur, total) {
 // An Adzuna job's link is an adzuna.com or adzuna.ca redirect. A tracker snapshot keeps the link but not the source, so the link decides.
 const fromAdzuna = j => /^https?:\/\/([\w-]+\.)*adzuna\.(com|ca)([/?#:]|$)/i.test(j.url);
 
-if (typeof module !== "undefined") module.exports = { jobKey, age, within, isNew, splitAge, annualPay, payLabel, knownOnly, matches, topN, savedFilters, parseHash, hashFor, PER_PAGE, pageList, fromAdzuna };
+if (typeof module !== "undefined") module.exports = { jobKey, age, within, isNew, splitAge, postedOn, annualPay, payLabel, knownOnly, matches, topN, savedFilters, parseHash, hashFor, PER_PAGE, pageList, fromAdzuna };
 
 // ---- Loading: jobs.js at init, then older.js, the rows past 30 days, after the first paint ----
 let olderIn = false;  // until older.js has loaded or failed, a job not found may be in it
@@ -159,10 +172,10 @@ const postedText = j => (j.posted_approx ? "30+ days ago" : ago(j.posted));
 const rowOf = key => byKey.get(key) || (Object.hasOwn(tracker, key) ? { ...tracker[key], key, delisted: true } : null);  // a link's key may be "constructor"
 
 const rowPlace = j => j.where.filter(w => w !== j.mode).join(" / ");
-const rowWhen = j => (j.delisted ? (olderIn ? "No longer listed" : "") : isNew(j) ? "New" : postedText(j));  // it may still be in older.js
+const rowWhen = j => (j.delisted ? (olderIn ? "No longer listed" : "") : `Posted ${postedOn(j)}`);  // a delisted job may still be in older.js
 // Adzuna's terms: each of its jobs shows the word Adzuna, linked to its site for the job's country, at 116 × 23 px or more.
 const adzuna = (j, attrs = "") => (!fromAdzuna(j) ? "" : `<a class="adz" href="https://www.adzuna.${j.where.includes("Canada") && !j.where.includes("US") ? "ca" : "com"}" target="_blank" rel="noopener"${attrs}>Jobs by Adzuna<span class="sr"> (opens in a new tab)</span></a>`);
-const rowLabel = j => [`${j.title} at ${j.company}`, j.score != null && `match ${j.score}, ${tier(j.score)}`, payLabel(j.salary), j.mode, rowPlace(j), rowWhen(j), markText(j)].filter(Boolean).join(", ");
+const rowLabel = j => [`${j.title} at ${j.company}`, j.score != null && `match ${j.score}, ${tier(j.score)}`, payLabel(j.salary), j.mode, rowPlace(j), isNew(j) && "new", rowWhen(j), markText(j)].filter(Boolean).join(", ");
 
 const SAVE_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 
@@ -180,13 +193,15 @@ function asks(j) {
   return `<div class="asks"><span class="asklabel">${must.length ? "They ask for" : "Skills mentioned"}</span>${years}${list.slice(0, 6).map(k => chip(j, k)).join("")}${list.length > 6 ? `<span class="more">+${list.length - 6} more</span>` : ""}</div>`;
 }
 
+// The posted time; a job from the last 2 days gets the logo's orange ping before it.
+const whenTag = j => `<span class="jwhen${isNew(j) ? " fresh" : ""}">${isNew(j) ? '<span class="sr">New, </span>' : ""}${esc(rowWhen(j))}</span>`;
 const matchPill = j => (j.score == null ? "" : `<span class="match ${tier(j.score)}"><b>${j.score}</b> ${TIER[tier(j.score)].split(" ")[0]}</span>`);
 
 // The title is the card's one Tab stop; the Save icon and the Adzuna badge are for pointer and touch, beside it.
 function card(j, n, stop) {
   const s = statusOf(j), pay = payLabel(j.salary);
   const facts = [j.mode, rowPlace(j), j.level].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
-  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> <span class="jwhen${isNew(j) ? " fresh" : ""}">${esc(rowWhen(j))}</span></span>${markTag(j)}${matchPill(j)}${s === "applied" ? "" : `<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button>`}</div>
+  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> ${whenTag(j)}</span>${markTag(j)}${matchPill(j)}${s === "applied" ? "" : `<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button>`}</div>
     <h3 class="jt"><a class="jlink" href="${esc(hashFor(page, j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}" aria-label="${esc(rowLabel(j))}">${esc(j.title)}</a></h3>
     <p class="jfacts">${pay ? `<b>${esc(pay)}</b>` : ""}${facts}</p>
     ${j.summary ? `<p class="jsum">${esc(j.summary)}</p>` : '<p class="jsum none">This listing has no summary. Open the posting to read it.</p>'}
@@ -196,7 +211,7 @@ function card(j, n, stop) {
 
 // Applications: a row per job, its mark dated first. Marks change on the job page; a hidden job can also be shown again here.
 function mineRow(j, n, stop) {
-  const what = [j.company, j.where.join(" / "), payLabel(j.salary), j.delisted ? rowWhen(j) : `posted ${postedText(j)}`].filter(Boolean).join(", ");  // a job that left the feed says so
+  const what = [j.company, j.where.join(" / "), payLabel(j.salary), j.delisted ? rowWhen(j) : `posted ${postedOn(j)}`].filter(Boolean).join(", ");  // a job that left the feed says so
   return `<li class="mrow${fromAdzuna(j) ? " adzrow" : ""}">${datedTag(j)}<div class="mwhat"><a class="jlink" href="${esc(hashFor("mine", j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}">${esc(j.title)}</a><p>${esc(what)}</p></div>${matchPill(j)}${statusOf(j) === "hidden" ? `<button type="button" class="btn line mshow" data-n="${n}" tabindex="-1">Show again</button>` : ""}${adzuna(j, ' tabindex="-1"')}</li>`;
 }
 

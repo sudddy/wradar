@@ -1,4 +1,5 @@
 "use strict";
+process.env.TZ = "America/New_York";  // postedOn() reads the viewer's time zone
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const board = require("../docs/board.js");
@@ -27,6 +28,21 @@ test("every age lands in exactly one of Last 30 days and Older, with no gap at 3
 test("a row with no posted date ages from first_seen", () => {
   const { older } = board.splitAge([{ posted: null, first_seen: daysAgo(40) }], NOW);
   assert.equal(older.length, 1);
+});
+
+const on = (posted, over = {}) => board.postedOn({ source: "Greenhouse", posted, ...over }, NOW).replace(/\s/g, " ");  // the time may carry a narrow space
+test("a card's posted time is the viewer's own day and time, with the year only when it isn't this year", () => {
+  assert.equal(on("2026-11-02T11:15:00Z"), "today, 6:15 AM");
+  assert.equal(on("2026-11-01T23:21:00Z"), "yesterday, 6:21 PM");
+  assert.equal(on("2026-10-24T23:21:00-04:00"), "Oct 24, 11:21 PM");
+  assert.equal(on("2025-12-30T15:00:00Z"), "Dec 30, 2025, 10:00 AM");
+});
+
+test("Workday and date-only sources show the day alone, read in UTC so it doesn't shift", () => {
+  assert.equal(on("2026-10-24T00:00:00+00:00", { source: "Amazon Jobs" }), "Oct 24");
+  assert.equal(on("2026-11-03T00:00:00+00:00", { source: "Amazon Jobs" }), "today");  // a day ahead of New York, as Amazon's dates run
+  assert.equal(on("2026-10-30T06:43:23.069122+00:00", { source: "Workday" }), "Oct 30");
+  assert.equal(on("2026-09-30T06:43:23+00:00", { source: "Workday", posted_approx: true }), "30+ days ago");
 });
 
 test("an old posting never reads as new, whenever wradar first saw it", () => {

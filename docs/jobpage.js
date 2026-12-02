@@ -64,7 +64,7 @@ function about(j) {
   return `<section class="card" id="jp-about"><h2>About this job</h2><dl class="facts">${fact("Pay", payFact(j.salary))}${fact("Work mode", j.mode ? esc(j.mode) : NOT_LISTED)}
       ${fact("Where", esc(j.where.join(" / ")))}${fact("Location as posted", esc(j.location || "Not listed"))}${fact("Seniority", esc(j.level))}
       ${fact("Experience asked", j.years_required ? j.years_required + "+ years" : "Not stated")}${fact("Degree", degree)}${fact("Job type", esc(j.type))}
-      ${fact("Posted", postedText(j))}</dl></section>`;
+      ${fact("Posted", esc(postedOn(j)) + (j.posted_approx || within(j, 1) ? "" : ` (${postedText(j)})`))}</dl></section>`;
 }
 
 // ---- Where it came from ----
@@ -143,9 +143,9 @@ function dnav(j) {
 }
 
 function head(j) {
-  const note = text => `<p class="dnote">${text}</p>`, when = j.delisted ? rowWhen(j) : isNew(j) ? "New" : `posted ${postedText(j)}`;
+  const note = text => `<p class="dnote">${text}</p>`, when = j.delisted ? esc(rowWhen(j)) : whenTag(j);
   return `<header class="jp-head card">
-      <p class="dco">${tile(j)}<span><b>${esc(j.company)}</b> ${esc(when)}</span>${markTag(j, true)}${adzuna(j)}</p>
+      <p class="dco">${tile(j)}<span><b>${esc(j.company)}</b> ${when}</span>${markTag(j, true)}${adzuna(j)}</p>
       <h1 id="dtitle" tabindex="-1">${esc(j.title)}</h1>${j.delisted ? "" : chips(j)}
       ${actions(j)}
       ${rows.some(r => r.key === j.key) ? "" : note("This job isn't in the current list.")}
