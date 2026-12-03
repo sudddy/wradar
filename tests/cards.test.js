@@ -90,6 +90,15 @@ test("the source badge reads Company's own board, Company's own site for Amazon 
   assert.match(cardOf(page, 2), /<span class="badge"><b>Amazon Jobs<\/b><span>Company's own site<\/span><\/span>/);
 });
 
+test("a card says when applying needs an account, or when its link opens a job board first", () => {
+  const page = openPage({ data: pageData({ sources: [src("Co", "Greenhouse"), src("Himalayas", "Job boards"), src("Amazon Jobs", "Job boards"), src("NVIDIA", "Workday")],
+    jobs: [row(0), row(1, { source: "Himalayas" }), row(2, { source: "Amazon Jobs", company: "Amazon" }), row(3, { source: "Workday" })] }) });
+  assert.doesNotMatch(cardOf(page, 0), /jnote/);
+  assert.match(cardOf(page, 1), /<\/span><\/span><span class="jnote">Opens on Himalayas first<\/span><\/div>/);  // after the badge
+  assert.match(cardOf(page, 2), /<span class="jnote">Needs an account to apply<\/span>/);
+  assert.match(cardOf(page, 3), /<span class="jnote">Needs an account to apply<\/span>/);
+});
+
 test("the filters sit in one column in the spec's order, and every control keeps its id", () => {
   const html = read("docs/index.html"), at = id => html.indexOf(`id="${id}"`);
   const order = ["q", "ages", "types", "where", "role", "level", "work", "pay", "src", "mode", "techq", "min", "reset"];

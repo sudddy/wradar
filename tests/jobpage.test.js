@@ -9,7 +9,7 @@ const keyOf = i => `co${i}|backend engineer ${i}`;
 const open = (page, key) => page.go(`#jobs/${encodeURIComponent(key)}`);
 const click = (page, n) => page.$("#list").fire("click", { target: { closest: s => (s === ".jlink" ? { dataset: { n: String(n) } } : null) } });
 const texts = page => page.scripts.filter(s => s.src.startsWith("text/"));
-const CANT = /wradar couldn't read the requirements in this posting\. <a href="https:\/\/acme\.test\/1" target="_blank" rel="noopener noreferrer">Read the full posting<\/a>\./;
+const CANT = /wradar couldn't read the requirements in this posting\. <a href="https:\/\/acme\.test\/1" target="_blank" rel="noopener noreferrer" data-do="visit">Read the full posting<\/a>\./;
 
 test("a job opens on a page of its own at every width, and Back returns to the same list page, scroll and card", () => {
   const page = openPage({ data: pageData({ jobs: many(60) }) }), ys = [];
@@ -110,6 +110,19 @@ test("a job no longer listed shows its snapshot and No longer listed, with no li
   assert.equal(texts(page).length, 0);
 });
 
+test("the job page's Apply says where it goes: a job board's listing first, or a site that needs an account", () => {
+  const src = (name, kind) => ({ name, kind, url: name, ok: true, seen: 1, kept: 1 });
+  const page = openPage({ data: pageData({ sources: [src("Co", "Greenhouse"), src("Himalayas", "Job boards"), src("Amazon Jobs", "Job boards"), src("NVIDIA", "Workday")],
+    jobs: [row(0), row(1, { source: "Himalayas" }), row(2, { source: "Amazon Jobs", company: "Amazon" }), row(3, { source: "Workday" })] }) });
+  const head = key => { open(page, key); const h = page.$("#detail").innerHTML; return h.slice(h.indexOf('class="dactions"'), h.indexOf("</header>")); };
+  assert.match(head(keyOf(0)), /<span class="onwide">Apply on company site<\/span><span class="onphone">Apply<\/span>/);
+  assert.doesNotMatch(head(keyOf(0)), /dnote/);
+  assert.match(head(keyOf(1)), /<span class="onwide">Open on Himalayas<\/span><span class="onphone">Open<\/span>/);
+  assert.match(head(keyOf(1)), /<p class="dnote">This opens the listing on Himalayas first; apply from there\.<\/p>/);
+  assert.match(head("amazon|backend engineer 2"), /<p class="dnote">To apply, you&#39;ll sign in or create an account on Amazon Jobs\.<\/p>/);
+  assert.match(head(keyOf(3)), /<p class="dnote">To apply, you&#39;ll sign in or create an account on Co3&#39;s Workday site\.<\/p>/);
+});
+
 test("Where it came from names the board or job board and when wradar last checked it", () => {
   const src = (name, kind) => ({ name, kind, url: name, ok: true, seen: 1, kept: 1 });
   const page = openPage({ data: pageData({ slow_fetched_at: new Date(Date.now() - 5 * 36e5).toISOString(),
@@ -147,7 +160,7 @@ test("the page reads in the phone's order: header, short match, summary, lines, 
 test("with no summary the job page says so and links the posting; with one it shows it", () => {
   const page = openPage({ data: pageData({ jobs: [row(0), row(1, { summary: "Builds payment systems." })] }) });
   open(page, keyOf(0));
-  assert.match(page.$("#detail").innerHTML, /This listing has no summary\. <a href="https:\/\/acme\.test\/1" target="_blank" rel="noopener noreferrer">Read the full posting<\/a>\./);
+  assert.match(page.$("#detail").innerHTML, /This listing has no summary\. <a href="https:\/\/acme\.test\/1" target="_blank" rel="noopener noreferrer" data-do="visit">Read the full posting<\/a>\./);
   open(page, keyOf(1));
   assert.match(page.$("#detail").innerHTML, /<p class="sum">Builds payment systems\.<\/p>/);
   assert.match(page.$("#detail").innerHTML, /<p class="jp-full">Read the full posting on <a href="https:\/\/acme\.test\/1"[^>]*>acme\.test/);

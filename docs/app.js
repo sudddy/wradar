@@ -26,6 +26,7 @@ const PASTED = "Pasted resume";
 const byKey = new Map();
 let me = null;  // wresume.STORED_KEYS only: derived facts, never the resume text, the person's name or employers
 let stats = null, pasting = false, status = "", reads = 0, justRead = false;  // justRead: Your resume then points on to the matches
+let askClear = false;  // a new resume asks once, above the list, whether to clear the filters set before it
 
 // ---- Resume reading and matching ----
 const SKILLS = compileSkills(D?.keywords || {});  // lines.js
@@ -68,12 +69,8 @@ function useResume(name, text) {
   const profile = { name, ...wresume.parseResume(text, SKILLS, D.rules) };
   if (!profile.skills.length) { status = "No skills were recognized in that resume. Check it's the right file, or paste the text."; return refresh(); }
   me = Object.fromEntries(wresume.STORED_KEYS.map(k => [k, profile[k]]));
-  if (state.role === state.autoRole) {  // an empty Role, or the one the last resume set: one the person picked or cleared stays
-    const role = $("#role");
-    role.value = myField() ? "field:" + myField() : "";
-    role.value = state.role = state.autoRole = role.value;  // a field with no jobs has no option, so Role reads "" and shows All roles
-  }
-  status = ""; pasting = false; justRead = true; state.sort = "score";
+  if (state.role === state.autoRole) setAutoRole();  // an empty Role, or the one the last resume set: one the person picked or cleared stays
+  status = ""; pasting = false; justRead = askClear = true; state.sort = "score";
   store.set("wradar-filters", state);  // Your resume doesn't save the filters, and a reload must keep Role and the flag
   if (!location.hash.slice(1)) history.replaceState(null, "", "#resume");  // read on the welcome: stay to check it, not jump to the jobs
   nav.jobs.y = nav.older.y = nav.jobs.pg = nav.older.pg = 0;  // the lists now sort by match, so an old scroll spot or page would land on other jobs
@@ -81,6 +78,19 @@ function useResume(name, text) {
   refresh();
   announce(`Your resume is in. ${plural(me.skills.length, "skill")} read.`);
   if (page === "resume") { window.scrollTo(0, 0); $(".readok .btn")?.focus({ preventScroll: true }); }  // the next step, even after a long scroll to Use this text
+}
+
+function setAutoRole() {
+  const role = $("#role");
+  role.value = myField() ? "field:" + myField() : "";
+  role.value = state.role = state.autoRole = role.value;  // a field with no jobs has no option, so Role reads "" and shows All roles
+}
+
+// The filters on from before the latest resume, as the note names them. Role counts only if the resume didn't set it.
+function oldFilters() {
+  const role = state.role !== state.autoRole && (state.role.startsWith("field:") ? `All ${state.role.slice(6)}` : state.role);
+  return [state.q && `"${state.q}"`, role, state.level, state.type, state.where, state.work, state.pay && `Pay ${state.pay / 1000}k+`, state.src,
+    state.days < FRESH_DAYS && `Last ${state.days} days`, state.min && `Match ${state.min}+`, ...state.techs].filter(Boolean);
 }
 
 async function onFile(file) {
@@ -382,7 +392,8 @@ function init() {
     $("#hideapplied").checked = state.hideApplied;
     press("#where", state.where); press("#mode", state.mode);
   };
-  const changed = () => {  // a filter change ends any deep link, so the list picks the selection again, from page 1
+  const changed = () => {  // a filter change ends any deep link, so the list picks the selection again, from page 1, and answers Clear filters?
+    askClear = false;
     if (page === "mine") nav.mine.pg = 0;  // Show: All, Saved, Applied, Hidden
     else nav.jobs.pg = nav.older.pg = 0;  // Matching jobs and Over 30 days ago share the filters
     if (parseHash(location.hash).key) history.replaceState(null, "", "#" + page);
@@ -398,7 +409,7 @@ function init() {
   $("#ages").addEventListener("click", e => {  // Over 30 days ago is its own page, with its warning
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.v === "older") return void (location.hash = "#older");
-    state.days = +b.dataset.v; nav.jobs.pg = 0;
+    state.days = +b.dataset.v; nav.jobs.pg = 0; askClear = false;
     page === "jobs" ? changed() : (location.hash = "#jobs");
   });
   $("#hideapplied").addEventListener("change", e => set("hideApplied", e.target.checked));
@@ -413,6 +424,11 @@ function init() {
   const addTech = () => { const k = findSkill($("#techq").value); if (k) { $("#techq").value = ""; if (!state.techs.includes(k)) set("techs", [...state.techs, k]); } };
   $("#techq").addEventListener("change", addTech);
   $("#techq").addEventListener("keydown", e => { if (e.key === "Enter") addTech(); });
+  $("#clearyes").addEventListener("click", () => {  // a fresh start for the new resume: everything cleared, Role its field
+    Object.assign(state, DEFAULTS, { techs: [], sort: state.sort, hideApplied: state.hideApplied });
+    setAutoRole(); sync(); changed(); announce("Filters cleared"); $("#list .jlink")?.focus();
+  });
+  $("#clearno").addEventListener("click", () => { askClear = false; renderBoard(); announce("Filters kept"); $("#list .jlink")?.focus(); });
   $("#reset").addEventListener("click", () => { Object.assign(state, DEFAULTS, { techs: [], sort: state.sort, hideApplied: state.hideApplied, autoRole: state.autoRole }); sync(); changed(); });
   const sheetOpen = () => $("#filters").classList.contains("open");  // the sheet below 1000 px; a column, always shown, above
   $("#filtersbtn").addEventListener("click", () => showMore(!sheetOpen()));
@@ -464,7 +480,7 @@ function init() {
   window.addEventListener("hashchange", route);
   window.addEventListener("storage", e => {  // a mark made in another tab; Your resume isn't redrawn, so text being typed there stays
     if (e.key === "wradar-tracker") { loadTracker(); BOARDS.includes(page) ? route() : renderCounts(); }
-    if (e.key === "wradar-clicked") { loadClicks(); if (BOARDS.includes(page)) redrawBoard(); }  // focus stays where it was
+    if (e.key === "wradar-clicked" || e.key === "wradar-visited") { loadClicks(); if (BOARDS.includes(page)) redrawBoard(); }  // focus stays where it was
   });
   sync();
   refresh();

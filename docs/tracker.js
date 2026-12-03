@@ -1,6 +1,6 @@
 "use strict";
 // wradar tracker: Saved, Applied and Hidden, one per job, kept in this browser with a snapshot so a job that leaves the feed still shows.
-// Clicked, the weakest mark, keeps only the job's key and a date.
+// Seen (opened here) and Visited (its posting opened), the weakest marks, keep only the job's key and a date.
 const MINE_EMPTY = {
   all: "Nothing here yet. Use Save or Applied on a job to keep it here.",
   saved: "Nothing saved yet. Use Save on a job to keep it here.",
@@ -29,28 +29,38 @@ function addClick(c, key, at, cap = CLICKS_KEPT) {
 
 if (typeof module !== "undefined") module.exports = { mark, toggle, putBack, mineRows, addClick, CLICKS_KEPT };
 
-let clicks = {};
+let clicks = {}, visits = {};
 const statusOf = j => tracker[j.key]?.s || null;
 const shortDate = iso => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const STATUS_TEXT = { applied: e => `Applied ${shortDate(e.at)}`, saved: () => "Saved", hidden: () => "Hidden" };
 const statusText = j => (statusOf(j) ? STATUS_TEXT[statusOf(j)](tracker[j.key]) : "");
 const clickedOn = j => (Object.hasOwn(clicks, j.key) ? clicks[j.key] : null);  // a link's key may be "constructor"
+const visitedOn = j => (Object.hasOwn(visits, j.key) ? visits[j.key] : null);
+const weakMark = j => (visitedOn(j) ? ["visited", "Visited", visitedOn(j)] : clickedOn(j) ? ["clicked", "Seen", clickedOn(j)] : null);
 
-// A job shows one mark, the strongest: Applied, Saved or Hidden, else Clicked, which the detail dates and a row has no room to.
-const markText = (j, dated) => statusText(j) || (clickedOn(j) ? `Clicked${dated ? " " + shortDate(clickedOn(j)) : ""}` : "");
-const markTag = (j, dated) => (markText(j) ? `<span class="tag ${statusOf(j) || "clicked"}">${esc(markText(j, dated))}</span>` : "");
+// A job shows one mark, the strongest: Applied, Saved or Hidden, else Visited, else Seen, which the detail dates and a row has no room to.
+const markText = (j, dated, w = weakMark(j)) => statusText(j) || (w ? `${w[1]}${dated ? " " + shortDate(w[2]) : ""}` : "");
+const markTag = (j, dated) => (markText(j) ? `<span class="tag ${statusOf(j) || weakMark(j)[0]}">${esc(markText(j, dated))}</span>` : "");
 // Applications dates every mark: "Applied Nov 26", "Saved Nov 27", "Hidden Nov 25". Elsewhere Saved and Hidden stay undated.
 const datedTag = j => { const e = tracker[j.key]; return `<span class="tag ${e.s}">${esc(`${e.s[0].toUpperCase()}${e.s.slice(1)} ${shortDate(e.at)}`)}</span>`; };
 
 // Read again before every change, so a mark here never wipes one made in another tab.
 const loadTracker = () => { tracker = store.get("wradar-tracker") || tracker; };
 // Only dates, whatever else is there. Where storage is blocked it gives nothing, so the marks made since the page loaded stay.
-const loadClicks = () => { clicks = Object.fromEntries(Object.entries(store.get("wradar-clicked") || clicks).filter(([, at]) => typeof at === "string" && !isNaN(Date.parse(at)))); };
+const datesIn = (stored, held) => Object.fromEntries(Object.entries(stored || held).filter(([, at]) => typeof at === "string" && !isNaN(Date.parse(at))));
+const loadClicks = () => { clicks = datesIn(store.get("wradar-clicked"), clicks); visits = datesIn(store.get("wradar-visited"), visits); };
 
 function markClicked(j) {
   loadClicks();
   clicks = addClick(clicks, j.key, new Date().toISOString());
   store.set("wradar-clicked", clicks);
+}
+
+// Visited: the posting opened, by Apply or Read the full posting, kept as {key: when first opened} with the same cap.
+function markVisited(j) {
+  loadClicks();
+  visits = addClick(visits, j.key, new Date().toISOString());
+  store.set("wradar-visited", visits);
 }
 
 function commit(next) {

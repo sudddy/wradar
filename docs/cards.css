@@ -19,7 +19,7 @@
 .jt { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 700; letter-spacing: -0.015em; }
 .jlink { color: var(--ink); text-decoration: none; }
 .jlink:hover { color: var(--accent-ink); text-decoration: underline; }
-.jcard.applied .jlink { color: var(--muted); }
+.jcard.applied .jlink, .jcard.visited .jlink { color: var(--muted); }  /* been there: no need to go again */
 .jfacts { margin: 0; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13.5px; color: var(--muted); }
 .jfacts b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
 .jsum { margin: 0; font-size: 14px; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -34,6 +34,7 @@
 .jfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 3px -16px 0; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--bg); border-radius: 0 0 12px 12px; }
 .jfoot:empty { display: none; }
 .jfoot .adz { margin-left: auto; }
+.jnote { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .jlist .empty { grid-column: 1 / -1; }
 
 /* Applications: rows in one box, each with its dated mark, the title, where and pay, the match, and Show again for a hidden job. */

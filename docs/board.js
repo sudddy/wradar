@@ -201,12 +201,12 @@ const matchPill = j => (j.score == null ? "" : `<span class="match ${tier(j.scor
 function card(j, n, stop) {
   const s = statusOf(j), pay = payLabel(j.salary);
   const facts = [j.mode, rowPlace(j), j.level].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
-  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> ${whenTag(j)}</span>${markTag(j)}${matchPill(j)}${s === "applied" ? "" : `<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button>`}</div>
+  return `<li class="jcard${fromAdzuna(j) ? " adzrow" : ""}${s === "applied" ? " applied" : visitedOn(j) ? " visited" : ""}"><div class="jtop">${tile(j)}<span class="jco"><b>${esc(j.company)}</b> ${whenTag(j)}</span>${markTag(j)}${matchPill(j)}${s === "applied" ? "" : `<button type="button" class="jsave" data-n="${n}" tabindex="-1" aria-pressed="${s === "saved"}" aria-label="Save ${esc(j.title)} at ${esc(j.company)}">${SAVE_ICON}</button>`}</div>
     <h3 class="jt"><a class="jlink" href="${esc(hashFor(page, j.key))}" data-n="${n}" aria-current="${j.key === tab().sel}" tabindex="${j.key === stop ? 0 : -1}" aria-label="${esc(rowLabel(j))}">${esc(j.title)}</a></h3>
     <p class="jfacts">${pay ? `<b>${esc(pay)}</b>` : ""}${facts}</p>
     ${j.summary ? `<p class="jsum">${esc(j.summary)}</p>` : '<p class="jsum none">This listing has no summary. Open the posting to read it.</p>'}
     ${asks(j)}
-    <div class="jfoot">${sourceBadge(j)}${adzuna(j, ' tabindex="-1"')}</div></li>`;
+    <div class="jfoot">${sourceBadge(j)}${accessNote(j) ? `<span class="jnote">${esc(accessNote(j))}</span>` : ""}${adzuna(j, ' tabindex="-1"')}</div></li>`;
 }
 
 // Applications: a row per job, its mark dated first. Marks change on the job page; a hidden job can also be shown again here.
@@ -271,6 +271,9 @@ function renderBoard(follow = false) {
     ? "<b>Add your resume again for better scores.</b> It was saved before wradar read jobs and projects apart, so matches use less of it."
     : "<b>Add your resume to rank these jobs by fit.</b> Each job then shows why you fit, what's missing from your resume, and what to do before you apply.";
   $("#olderwarn").hidden = page !== "older";
+  const old = askClear && !mine ? oldFilters() : [];
+  $("#clearask").hidden = !old.length;
+  if (old.length) $("#clearasktext").innerHTML = `<b>These filters were set before your new resume:</b> ${esc(old.join(", "))}.`;
   $("#ranked").hidden = !me || mine;
   if (me) $("#ranked").innerHTML = `Ranked for your <b>${esc(me.name.replace(/^(Text|Pasted) /, w => w.toLowerCase()))}</b>. <a href="#resume">Change</a>`;
   $("#sortwrap").hidden = $("#hideappliedwrap").hidden = mine;
@@ -325,7 +328,7 @@ function openRow(j) {
   location.hash = hashFor(page, j.key);
 }
 
-// A row opened by click, tap or Enter is marked Clicked; arrow keys, Previous and Next, and links don't mark.
+// A row opened by click, tap or Enter is marked Seen; arrow keys, Previous and Next, and links don't mark.
 function clickRow(j) {
   markClicked(j);
   renderList();  // its tag shows at once, and select() puts focus back on the row
@@ -351,9 +354,10 @@ function focusBoard() {
 
 function act(name) {
   const j = rowOf(tab().sel);
+  const visit = () => { markVisited(j); $("#jp-mark").innerHTML = markTag(j, true); };  // the header's mark alone, so Did you apply? stays open
   const run = {
     back: closeDetail, prev: () => step(-1), next: () => step(1),
-    open: () => { const ask = $("#dask"); if (ask) { ask.hidden = false; announce("Did you apply?"); } },
+    visit, open: () => { visit(); const ask = $("#dask"); if (ask) { ask.hidden = false; announce("Did you apply?"); } },
     yes: () => setMark(j, "applied"), no: () => { $("#dask").hidden = true; },
     applied: () => setMark(j, "applied"), saved: () => setMark(j, "saved"), hidden: () => hideJob(j),
   };

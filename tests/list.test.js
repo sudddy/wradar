@@ -1,5 +1,5 @@
 "use strict";
-// The job list on the stub DOM (tests/page-stub.js): the Job type chips, the pages, the Clicked mark and the Adzuna badge.
+// The job list on the stub DOM (tests/page-stub.js): the Job type chips, the pages, the Seen and Visited marks and the Adzuna badge.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const board = require("../docs/board.js");
@@ -198,31 +198,31 @@ test("Applications pages a long list too", () => {
   assert.ok(shows(page, 29) && !shows(page, 0));
 });
 
-// ---- Clicked ----
+// ---- Seen ----
 const open = (page, n) => page.$("#list").fire("click", { target: { closest: () => ({ dataset: { n: String(n) } }) } });  // a click, a tap or Enter on the row
 const clicks = page => JSON.parse(page.storage.get("wradar-clicked") || "{}");
 const rowHtml = (page, i) => page.$("#list").innerHTML.split("<li").find(li => li.includes(`>Backend Engineer ${i}<`));
 
-test("opening a row marks it Clicked: a tag in the row, and the date at the top of its detail", () => {
+test("opening a row marks it Seen: a tag in the row, and the date at the top of its detail", () => {
   for (const wide of [true, false]) {
     const page = openPage({ wide, data: pageData({ jobs: many(30) }) });
     open(page, 3);
     const stored = clicks(page), day = page.run("shortDate(new Date().toISOString())");
     assert.deepEqual(Object.keys(stored), [keyOf(3)]);
     assert.ok(Date.now() - Date.parse(stored[keyOf(3)]) < 6e4);
-    assert.match(rowHtml(page, 3), /<\/span><\/span><span class="tag clicked">Clicked<\/span>/);  // after the company and age
-    assert.match(rowHtml(page, 3), /aria-label="[^"]*, Clicked"/);
-    assert.doesNotMatch(rowHtml(page, 4), /Clicked/);
-    assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co3</b> <span class="jwhen[^"]*">(<span class="sr">New, </span>)?[^<]*</span></span><span class="tag clicked">Clicked ${day}</span></p>`));
+    assert.match(rowHtml(page, 3), /<\/span><\/span><span class="tag clicked">Seen<\/span>/);  // after the company and age
+    assert.match(rowHtml(page, 3), /aria-label="[^"]*, Seen"/);
+    assert.doesNotMatch(rowHtml(page, 4), /Seen/);
+    assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co3</b> <span class="jwhen[^"]*">(<span class="sr">New, </span>)?[^<]*</span></span><span id="jp-mark"><span class="tag clicked">Seen ${day}</span></span></p>`));
   }
 });
 
-test("a job opened from Your best matches is marked Clicked too", () => {
+test("a job opened from Your best matches is marked Seen too", () => {
   const page = withResume(openPage({ data: pageData({ jobs: many(5) }), at: "#resume" }));
   page.$("#mybest").fire("click", { target: { closest: () => ({ dataset: { i: "3" } }) } });
   assert.deepEqual(Object.keys(clicks(page)), [keyOf(3)]);
   assert.equal(page.hash(), board.hashFor("jobs", keyOf(3)));
-  assert.match(page.$("#detail").innerHTML, /<span class="tag clicked">Clicked [A-Z][a-z]{2} \d{1,2}<\/span>/);
+  assert.match(page.$("#detail").innerHTML, /<span class="tag clicked">Seen [A-Z][a-z]{2} \d{1,2}<\/span>/);
 });
 
 test("arrow keys, the detail's Previous and Next, a page change and a link don't mark a job", () => {
@@ -233,20 +233,20 @@ test("arrow keys, the detail's Previous and Next, a page change and a link don't
   turn(page, 1);
   page.go(board.hashFor("jobs", keyOf(2)));
   assert.equal(page.storage.has("wradar-clicked"), false);
-  assert.doesNotMatch(page.$("#list").innerHTML + page.$("#detail").innerHTML, /Clicked/);
+  assert.doesNotMatch(page.$("#list").innerHTML + page.$("#detail").innerHTML, /Seen/);
 });
 
-test("Saved, Applied or Hidden shows instead of Clicked, in the row and the detail alike", () => {
+test("Saved, Applied or Hidden shows instead of Seen, in the row and the detail alike", () => {
   const page = openPage({ data: pageData({ jobs: many(5) }) });
   open(page, 0);
   page.run("setMark(rows[0], 'saved')");
   assert.match(rowHtml(page, 0), /<span class="tag saved">Saved<\/span>/);
-  assert.match(page.$("#detail").innerHTML, /<span><b>Co0<\/b> <span class="jwhen[^"]*">(<span class="sr">New, <\/span>)?[^<]*<\/span><\/span><span class="tag saved">Saved<\/span>/);
-  assert.doesNotMatch(rowHtml(page, 0) + page.$("#detail").innerHTML, /Clicked/);
+  assert.match(page.$("#detail").innerHTML, /<span><b>Co0<\/b> <span class="jwhen[^"]*">(<span class="sr">New, <\/span>)?[^<]*<\/span><\/span><span id="jp-mark"><span class="tag saved">Saved<\/span><\/span>/);
+  assert.doesNotMatch(rowHtml(page, 0) + page.$("#detail").innerHTML, /Seen/);
   page.run("setMark(rows[0], 'applied')");
   assert.match(rowHtml(page, 0), /<span class="tag applied">Applied [A-Z][a-z]{2} \d{1,2}<\/span>/);
-  page.run("setMark(rows[0], 'applied')");  // unmarked: Clicked shows again
-  assert.match(rowHtml(page, 0), /<span class="tag clicked">Clicked<\/span>/);
+  page.run("setMark(rows[0], 'applied')");  // unmarked: Seen shows again
+  assert.match(rowHtml(page, 0), /<span class="tag clicked">Seen<\/span>/);
 });
 
 test("wradar-clicked holds job keys and dates only, the latest 2,000, and keeps what another tab marked", () => {
@@ -264,20 +264,112 @@ test("wradar-clicked holds job keys and dates only, the latest 2,000, and keeps 
   assert.equal(a.run("clickedOn(rows[2])"), null);
 });
 
-test("where storage throws, as with site data blocked, every row opened stays Clicked until a reload", () => {
+test("where storage throws, as with site data blocked, every row opened stays Seen until a reload", () => {
   const fail = () => { throw new Error("SecurityError"); };
   const page = openPage({ storage: { get: fail, set: fail, delete: fail }, data: pageData({ jobs: many(5) }) });
   open(page, 0);
   open(page, 1);
-  assert.match(rowHtml(page, 0), /<span class="tag clicked">Clicked<\/span>/);
-  assert.match(rowHtml(page, 1), /<span class="tag clicked">Clicked<\/span>/);
+  assert.match(rowHtml(page, 0), /<span class="tag clicked">Seen<\/span>/);
+  assert.match(rowHtml(page, 1), /<span class="tag clicked">Seen<\/span>/);
 });
 
-test("a row opened in another tab shows Clicked here", () => {
+test("a row opened in another tab shows Seen here", () => {
   const storage = new Map(), a = openPage({ storage, data: pageData({ jobs: many(5) }) }), b = openPage({ storage, data: pageData({ jobs: many(5) }) });
   open(a, 2);
   b.fireWindow("storage", { key: "wradar-clicked" });
-  assert.match(rowHtml(b, 2), /<span class="tag clicked">Clicked<\/span>/);
+  assert.match(rowHtml(b, 2), /<span class="tag clicked">Seen<\/span>/);
+});
+
+// ---- Visited ----
+const visits = page => JSON.parse(page.storage.get("wradar-visited") || "{}");
+
+test("Apply marks the job Visited: dated at the top of its page, which still asks Did you apply?, and its card's title goes gray", () => {
+  const page = openPage({ data: pageData({ jobs: many(5) }), at: board.hashFor("jobs", keyOf(2)) });
+  assert.match(page.$("#detail").innerHTML, /<a class="btn" href="[^"]+" target="_blank" rel="noopener noreferrer" data-do="open">/);
+  page.run("act('open')");
+  const day = page.run("shortDate(new Date().toISOString())");
+  assert.deepEqual(Object.keys(visits(page)), [keyOf(2)]);
+  assert.ok(Date.now() - Date.parse(visits(page)[keyOf(2)]) < 6e4);
+  assert.equal(page.$("#jp-mark").innerHTML, `<span class="tag visited">Visited ${day}</span>`);
+  assert.equal(page.$("#dask").hidden, false);
+  page.go("#jobs");
+  assert.match(rowHtml(page, 2), /^ class="jcard visited">/);
+  assert.match(rowHtml(page, 2), /<span class="tag visited">Visited<\/span>/);
+  assert.match(rowHtml(page, 2), /aria-label="[^"]*, Visited"/);
+  assert.doesNotMatch(rowHtml(page, 1), /Visited|jcard visited/);
+});
+
+test("Read the full posting marks the job Visited without asking Did you apply?", () => {
+  const page = openPage({ data: pageData({ jobs: many(5) }), at: board.hashFor("jobs", keyOf(1)) });
+  assert.match(page.$("#detail").innerHTML, /<p class="jp-full">Read the full posting on <a href="[^"]+" target="_blank" rel="noopener noreferrer" data-do="visit">/);
+  page.$("#dask").hidden = true;
+  page.run("act('visit')");
+  assert.deepEqual(Object.keys(visits(page)), [keyOf(1)]);
+  assert.equal(page.$("#dask").hidden, true);
+  assert.match(page.$("#jp-mark").innerHTML, /^<span class="tag visited">Visited [A-Z][a-z]{2} \d{1,2}<\/span>$/);
+});
+
+test("Visited shows over Seen, and Saved over Visited, while the card stays gray", () => {
+  const page = openPage({ data: pageData({ jobs: many(5) }) });
+  open(page, 0);
+  page.run("act('visit')");
+  page.go("#jobs");
+  assert.match(rowHtml(page, 0), /<span class="tag visited">Visited<\/span>/);
+  assert.doesNotMatch(rowHtml(page, 0), /Seen/);
+  page.run("setMark(rows[0], 'saved')");
+  assert.match(rowHtml(page, 0), /^ class="jcard visited">[^]*<span class="tag saved">Saved<\/span>/);
+});
+
+test("wradar-visited holds job keys and dates only, and a visit in another tab shows here", () => {
+  const storage = new Map([["wradar-visited", JSON.stringify({ "bad|number": 5, "bad|text": "soon", "old|job": "2026-01-01T00:00:00.000Z" })]]);
+  const a = openPage({ storage, data: pageData({ jobs: many(5) }), at: board.hashFor("jobs", keyOf(2)) }), b = openPage({ storage, data: pageData({ jobs: many(5) }) });
+  a.run("act('visit')");
+  assert.deepEqual(Object.keys(visits(a)).sort(), [keyOf(2), "old|job"]);
+  b.fireWindow("storage", { key: "wradar-visited" });
+  assert.match(rowHtml(b, 2), /<span class="tag visited">Visited<\/span>/);
+});
+
+// ---- After a new resume ----
+const change = (page, id, value) => page.$("#" + id).fire("change", { target: { value } });
+const filters = page => JSON.parse(page.storage.get("wradar-filters"));
+
+test("a new resume asks once whether to clear the filters set before it, naming them", () => {
+  const page = openPage({ data: pageData({ jobs: many(5) }) });
+  change(page, "pay", "100000");
+  page.$("#where").fire("click", { target: { closest: () => ({ dataset: { v: "US" } }) } });
+  assert.equal(page.$("#clearask").hidden, true);
+  withResume(page);
+  assert.equal(page.$("#clearask").hidden, false);
+  assert.equal(page.$("#clearasktext").innerHTML, "<b>These filters were set before your new resume:</b> US, Pay 100k+.");  // not the Role the resume set
+  page.$("#clearno").fire("click");
+  assert.equal(page.$("#clearask").hidden, true);
+  assert.equal(filters(page).pay, 100000);
+  page.go("#resume");
+  page.go("#jobs");
+  assert.equal(page.$("#clearask").hidden, true);
+});
+
+test("Clear filters clears them all and sets Role to the new resume's field, even a Role picked by hand", () => {
+  const page = openPage({ data: pageData({ jobs: many(5) }) });
+  change(page, "role", "Backend");
+  change(page, "pay", "100000");
+  page.$("#techs").fire("click", { target: { closest: () => ({ dataset: { k: "Go" } }) } });
+  withResume(page);
+  assert.equal(page.$("#clearasktext").innerHTML, "<b>These filters were set before your new resume:</b> Backend, Pay 100k+, Go.");
+  page.$("#clearyes").fire("click");
+  const f = filters(page);
+  assert.deepEqual([f.role, f.autoRole, f.pay, f.where, f.techs], ["field:Engineering", "field:Engineering", 0, "", []]);
+  assert.equal(page.$("#clearask").hidden, true);
+});
+
+test("no filters on, no question; a filter changed after the resume ends it", () => {
+  const plain = withResume(openPage({ data: pageData({ jobs: many(5) }) }));
+  assert.equal(plain.$("#clearask").hidden, true);
+  const page = openPage({ data: pageData({ jobs: many(5) }) });
+  change(page, "pay", "100000");
+  withResume(page);
+  change(page, "pay", "120000");
+  assert.equal(page.$("#clearask").hidden, true);
 });
 
 // ---- Adzuna ----
@@ -306,7 +398,7 @@ test("an Adzuna job carries the word Adzuna, linked to its site for the job's co
   assert.ok(rowHtml(page, 2).includes(badge("com")));
   assert.doesNotMatch(rowHtml(page, 3), /adz/i);
   page.go(board.hashFor("jobs", page.run("rows[1].key")));
-  assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co1</b> <span class="jwhen[^"]*">(<span class="sr">New, </span>)?[^<]*</span></span>${badge("ca")}${label.replace(/[()]/g, "\\$&")}</p>`));
+  assert.match(page.$("#detail").innerHTML, new RegExp(`<p class="dco"><span class="tile" aria-hidden="true">C</span><span><b>Co1</b> <span class="jwhen[^"]*">(<span class="sr">New, </span>)?[^<]*</span></span><span id="jp-mark"></span>${badge("ca")}${label.replace(/[()]/g, "\\$&")}</p>`));
   assert.match(page.$("#detail").innerHTML, /<span class="onwide">Apply on Adzuna<\/span>/);  // its link is an Adzuna redirect
   assert.doesNotMatch(page.$("#detail").innerHTML, /Apply on company site/);
   assert.match(page.$("#detail").innerHTML, /<span class="badge"><b>Adzuna<\/b><span>Job board<\/span><\/span>/);  // text: the badge above is the link

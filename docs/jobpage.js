@@ -11,7 +11,7 @@ const BACK_TO = { jobs: "jobs", older: "older jobs", mine: "Applications" };
 const SLOW_SOURCES = ["remotive", "workable", "workday", "smartrecruiters", "jobicy", "adzuna"];  // scan_state.SLOW: run once per 6-hour slot
 const BADGE = { site: "Company's own site", board: "Company's own board", feed: "Job board" };
 const isLink = url => /^https?:\/\//.test(url);
-const postingLink = (j, text) => (isLink(j.url) ? `<a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text);
+const postingLink = (j, text) => (isLink(j.url) ? `<a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" data-do="visit">${text}</a>` : text);
 
 function payFact(s) {
   if (!s) return NOT_LISTED;
@@ -71,6 +71,12 @@ function about(j) {
 let ownKinds = null;  // the hiring systems companies run their own boards on: every source kind but Job boards
 const sourceKind = j => (j.source === "Amazon Jobs" ? "site" : (ownKinds ??= new Set(D.sources.filter(s => s.kind !== "Job boards").map(s => s.kind))).has(j.source) ? "board" : "feed");
 const sourceBadge = j => (j.source ? `<span class="badge"><b>${esc(j.source)}</b><span>${BADGE[sourceKind(j)]}</span></span>` : "");  // a snapshot has no source
+// Where the link goes before the application: a job board's own listing (Adzuna's button already says so), or a site that asks for an account.
+const viaBoard = j => !!j.source && !fromAdzuna(j) && sourceKind(j) === "feed";  // a snapshot has no source
+const SIGN_IN = ["Workday", "Amazon Jobs"];
+const accessNote = j => (SIGN_IN.includes(j.source) ? "Needs an account to apply" : viaBoard(j) ? `Opens on ${j.source} first` : "");
+const accessText = j => (j.source === "Workday" ? `To apply, you'll sign in or create an account on ${j.company}'s Workday site.`
+  : SIGN_IN.includes(j.source) ? `To apply, you'll sign in or create an account on ${j.source}.` : viaBoard(j) ? `This opens the listing on ${j.source} first; apply from there.` : "");
 const tile = j => `<span class="tile" aria-hidden="true">${esc((j.company.trim()[0] || "?").toUpperCase())}</span>`;
 
 // The slow sources ran at slow_fetched_at, the rest at generated_at.
@@ -126,7 +132,7 @@ function chips(j) {
 
 function actions(j) {  // an Adzuna job's link is an Adzuna redirect, so its button says so
   const link = isLink(j.url)
-    ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" data-do="open"><span class="onwide">${fromAdzuna(j) ? "Apply on Adzuna" : "Apply on company site"}</span><span class="onphone">Apply</span><span class="sr"> (opens in a new tab)</span></a>`
+    ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" data-do="open"><span class="onwide">${fromAdzuna(j) ? "Apply on Adzuna" : viaBoard(j) ? `Open on ${esc(j.source)}` : "Apply on company site"}</span><span class="onphone">${viaBoard(j) ? "Open" : "Apply"}</span><span class="sr"> (opens in a new tab)</span></a>`
     : '<span class="na">No link for this posting</span>';
   const mark = (s, label) => `<button type="button" class="btn line mark" data-do="${s}" aria-pressed="${statusOf(j) === s}">${label}</button>`;
   const ask = statusOf(j) === "applied" ? "" : `<p class="dask" id="dask" hidden><span>Did you apply?</span>
@@ -145,9 +151,9 @@ function dnav(j) {
 function head(j) {
   const note = text => `<p class="dnote">${text}</p>`, when = j.delisted ? esc(rowWhen(j)) : whenTag(j);
   return `<header class="jp-head card">
-      <p class="dco">${tile(j)}<span><b>${esc(j.company)}</b> ${when}</span>${markTag(j, true)}${adzuna(j)}</p>
+      <p class="dco">${tile(j)}<span><b>${esc(j.company)}</b> ${when}</span><span id="jp-mark">${markTag(j, true)}</span>${adzuna(j)}</p>
       <h1 id="dtitle" tabindex="-1">${esc(j.title)}</h1>${j.delisted ? "" : chips(j)}
-      ${actions(j)}
+      ${actions(j)}${accessText(j) ? note(esc(accessText(j))) : ""}
       ${rows.some(r => r.key === j.key) ? "" : note("This job isn't in the current list.")}
       ${j.delisted ? note(olderIn ? "This job wasn't in the last scan, so it may be closed." : LOOKING) : isOlder(j) ? note(`Posted ${postedText(j)}. Check the job is still open before you spend time on it.`) : ""}
     </header>`;

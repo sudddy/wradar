@@ -16,13 +16,13 @@ The footer links to **Insights** (most-requested skills and how the jobs break d
 
 Jobs are kept for 90 days after posting. Past 30 days they move to Over 30 days ago, and they stop counting in Insights and the hot match count. The scan writes the last 30 days to `docs/jobs.js` and the rest to `docs/older.js`, which the page loads after it first appears.
 
-Job data refreshes every 6 hours via GitHub Actions. To refresh sooner, use **Scan now** in the top bar, or the Actions tab → **Fetch jobs** → **Run workflow**. Editing `config.json`, `keywords.json`, `fetch_jobs.py`, `sources.py`, `rules.py`, `extract.py` or `scan_state.py` also triggers a refresh.
+Job data refreshes every 6 hours via GitHub Actions. To refresh sooner, use the Actions tab → **Fetch jobs** → **Run workflow**. Editing `config.json`, `keywords.json`, `fetch_jobs.py`, `sources.py`, `rules.py`, `extract.py` or `scan_state.py` also triggers a refresh.
 
 To run it on your own machine instead: `python3 fetch_jobs.py`, then open `docs/index.html`. On a Mac with Python from python.org, run `SSL_CERT_FILE=/etc/ssl/cert.pem python3 fetch_jobs.py` (or Python's Install Certificates command first), or every source fails its certificate check.
 
 ### Scan now
 
-The button appears once `scan_url` is set in `config.json` (see [Setup](#setup-pages-and-scan-now)). It shows a running clock while the scan runs, and **New jobs ready. Reload** when the new data is out. Expect about 4 to 14 minutes (an estimate, not yet measured end to end). A scan can start at most once an hour, and the scheduled runs count, so the button may say "Next scan in 42 min" instead. If the scan can't be started it says "Scan didn't start" and how old the jobs on screen are.
+Scan now is off: `scan_url` in `config.json` is empty, so the button stays hidden and scans run only on the schedule. To turn it back on, put the Worker URL in `scan_url` (see [Setup](#setup-pages-and-scan-now)). The button shows a running clock while the scan runs, and **New jobs ready. Reload** when the new data is out. Expect about 4 to 14 minutes (an estimate, not yet measured end to end). A scan can start at most once an hour, and the scheduled runs count, so the button may say "Next scan in 42 min" instead. If the scan can't be started it says "Scan didn't start" and how old the jobs on screen are.
 
 Remotive, Workable, Workday, SmartRecruiters, Jobicy and Adzuna are read at most once per 6-hour slot, because of their limits or the number of calls they take. After a Scan now, their rows can be up to 6 hours old.
 
@@ -42,7 +42,8 @@ Nothing is uploaded and there are no accounts. Four things are kept in that brow
 |---|---|
 | `wradar-resume` | Derived facts only: a label such as "PDF resume", your skills, each skill's evidence (where it shows, years of use, months since last used), and your total years, level, role and degree. Never the resume text, your name, your employers or the file name. Skills come from a fixed list, so a company named like one, such as Stripe, can show up as a skill. |
 | `wradar-tracker` | Each Saved, Applied or Hidden job: the mark, when you made it, and the job's title, company, link and location. A hidden job also keeps the mark it had before, so showing it again brings that back. |
-| `wradar-clicked` | Each job you opened from the list, marked Clicked: the job's key (its company and title) and the date you first opened it, nothing else. The 2,000 most recent are kept. |
+| `wradar-clicked` | Each job you opened from the list, marked Seen: the job's key (its company and title) and the date you first opened it, nothing else. The 2,000 most recent are kept. |
+| `wradar-visited` | Each job whose posting you opened with Apply or Read the full posting, marked Visited: the job's key and the date you first opened it, nothing else. The 2,000 most recent are kept. |
 | `wradar-filters` | Your filter and sort choices. The page of the list you're on isn't kept: a reload starts at page 1. |
 
 Tracking lives in one browser. It doesn't follow you to another device, and clearing site data removes it.
@@ -74,7 +75,7 @@ Only the skills in `keywords.json` (about 480 across every field) are visible to
 - Filters, in one panel: search (title, company, skill, role or field); **Posted** (the last 2, 3, 7 or 30 days, or over 30 days ago); **Job type** (Any, Full-time, Contract, Part-time, Internship, each with how many jobs it would list under the other filters; Any includes jobs whose type isn't stated); location (US, Canada, Remote), role (grouped by field, such as All Sales, All Finance or Backend), level (Intern to C-level) and work mode; plus **More filters**: minimum pay, source, technologies (pick any or all, e.g. Java, Node.js) and minimum match. Choices are remembered in the browser; **Clear filters** clears them.
 - Pay and work mode filters leave out jobs that don't state them, and the count says how many. Pay is compared in each job's own currency, top of the range, with hourly pay counted as 2,080 hours a year.
 - Rows: match, title, your mark, company, pay, work mode, place and age. Sort by best match or newest. The list shows 25 jobs a page, with Previous, Next and the page numbers under it and "Showing 26–50 of 1,329"; Matching jobs, Over 30 days ago and Applications each keep their page until you reload, and changing a filter, the search or the sort goes back to page 1.
-- Marks: a row shows one, the strongest. Applied (with its date), Saved and Hidden are yours to set; **Clicked** is set when you open a job by clicking, tapping or pressing Enter on its row or under Your best matches (not by arrow keys, Previous / Next or a link), and the top of the job shows it with the date.
+- Marks: a row shows one, the strongest. Applied (with its date), Saved and Hidden are yours to set; **Visited** is set when you open the posting with Apply or Read the full posting, and its card's title turns gray; **Seen** is set when you open a job by clicking, tapping or pressing Enter on its row or under Your best matches (not by arrow keys, Previous / Next or a link). The top of the job shows either with the date.
 - Jobs from Adzuna carry a **Jobs by Adzuna** link to adzuna.com (US) or adzuna.ca (Canada) on their row, at the top of the job and under Your best matches, as Adzuna's terms ask. Their link goes through Adzuna, so the button says **Apply on Adzuna**.
 - The selected job: its pay, work mode, place and age, then **Apply on company site**, **Applied**, **Save** and **Hide**, then the score and its parts, why you fit, gaps and next steps, the skills it asks for (must-haves, nice to have, also mentioned) each marked as on or not on your resume, and the rest of its facts. After Apply on company site it asks "Did you apply?"
 - Your marks: Applied rows show the date and stay in the list until you tick **Hide applied**. Hide removes the row, with an Undo. To bring a job back, select it under Applications → Hidden and press Hide again.
